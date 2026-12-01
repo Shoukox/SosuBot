@@ -4,12 +4,16 @@ on:
   push:
     branches: [master]
     paths:
+      # The calculator is a submodule: this repository sees only its pointer, not the files inside it.
+      - "SosuBot.PerformanceCalculator"
       - "SosuBot.PerformanceCalculator/Calculators/Rosu/Native/**"
       - "SosuBot.PerformanceCalculator/Calculators/Rosu/runtimes/**"
       - ".github/workflows/rosu-pp-native.yml"
   pull_request:
     branches: [master]
     paths:
+      # The calculator is a submodule: this repository sees only its pointer, not the files inside it.
+      - "SosuBot.PerformanceCalculator"
       - "SosuBot.PerformanceCalculator/Calculators/Rosu/Native/**"
       - "SosuBot.PerformanceCalculator/Calculators/Rosu/runtimes/**"
       - ".github/workflows/rosu-pp-native.yml"
@@ -46,7 +50,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 

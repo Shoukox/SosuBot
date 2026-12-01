@@ -9,6 +9,16 @@ updates:
       time: "05:00"
       timezone: Europe/Berlin
     open-pull-requests-limit: 5
+    # The project stays on .NET 10 LTS (see AGENTS.md): version 11 of these packages needs net11.0.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
     groups:
       nuget-minor-and-patch:
         update-types:
@@ -32,6 +42,12 @@ updates:
       time: "05:30"
       timezone: Europe/Berlin
     open-pull-requests-limit: 3
+    ignore:
+      # The Rust version is pinned by rust-toolchain.toml in the calculator submodule.
+      - dependency-name: "rust"
+      # .NET 10 LTS images only, as above.
+      - dependency-name: "mcr.microsoft.com/dotnet/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: /SosuBot.ScoresObserver
@@ -41,3 +57,7 @@ updates:
       time: "05:45"
       timezone: Europe/Berlin
     open-pull-requests-limit: 3
+    ignore:
+      # .NET 10 LTS images only, as above.
+      - dependency-name: "mcr.microsoft.com/dotnet/*"
+        update-types: ["version-update:semver-major"]

@@ -274,7 +274,7 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 
 На хостинге всё работает через `docker compose` (`compose.yaml`): bot, observer, `database-migrator`, PostgreSQL 17,
 Redis 7.4, Prometheus и Grafana. Бот ходит в Telegram через собственный Bot API server (`BotConfiguration:ApiServerUrl`,
-см. `SosuBot/tg-server.txt`). Образ бота собирает Rust-стейдж (`rust:1.94.0-bookworm`) для rosu-pp. Порядок выпуска
+см. `SosuBot/tg-server.txt`). Образ бота собирает Rust-стейдж (`rust:1.94.0-bookworm`, версия совпадает с `rust-toolchain.toml` обёртки и CI) для rosu-pp. Порядок выпуска
 релиза описан в разделе README про production releases.
 
 ## Известные подводные камни
@@ -286,7 +286,8 @@ Redis 7.4, Prometheus и Grafana. Бот ходит в Telegram через со�
   `.gitignore` и `.csproj` должны писать путь именно так. Держи `core.ignorecase=false` в обоих репозиториях: при
   `true` на Linux git молча связывает `native/` с `Native/`, и в коммит попадает не тот путь.
 - **ImageSharp 3.2.0 / Drawing 2.2.0 требуют лицензию Six Labors.** Без ключа Release-сборка `SosuBot.Graphics`
-  (единственного проекта с прямой ссылкой на эти пакеты) падает на таргете `SixLabors_ValidateLicense`. Ключ не
+  и `SosuBot.PerformanceCalculator` (проектов с прямой ссылкой на ImageSharp; калькулятор ссылается на неё, чтобы
+  перекрыть уязвимую транзитивную 3.1.x из `ppy.osu.Game`) падает на таргете `SixLabors_ValidateLicense`. Ключ не
   коммитится: `Directory.Build.props` берёт его из `$(SixLaborsLicenseKey)` (свойство или переменная окружения) или
   из `.secrets/sixlabors.lic`. Docker-сборка бота монтирует файл как BuildKit secret `sixlabors_license` (Compose:
   `build.secrets`, CI: секрет репозитория `SIXLABORS_LICENSE_KEY`). Остаёмся на линейке 3.x, потому что `ppy.osu.Game`
