@@ -15,8 +15,6 @@ namespace SosuBot.Services;
 /// </summary>
 public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRenderService)
 {
-    public const int TimeoutSeconds = 600;
-
     public async Task<ReplayRenderWorkflowResult> QueueAndWaitAsync(
         ITelegramBotClient botClient,
         Message waitMessage,
@@ -73,6 +71,7 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
             onlineRenderersCount,
             isRulesetNotStd,
             keyboard,
+            RenderLimits.Timeout(renderSettings),
             cancellationToken);
     }
 
@@ -84,6 +83,7 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
         int onlineRenderersCount,
         bool isRulesetNotStd,
         InlineKeyboardMarkup keyboard,
+        TimeSpan timeout,
         CancellationToken cancellationToken)
     {
         bool rendererGotThisJob = false;
@@ -130,12 +130,13 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
                 RenderJob? job = await replayRenderService.GetRenderJobInfo(jobId);
                 if (job is null)
                 {
-                    if (DateTime.UtcNow - queuedAt >= TimeSpan.FromSeconds(TimeoutSeconds))
+                    if (DateTime.UtcNow - queuedAt >= timeout)
                     {
                         Message message = await EditTimeoutAsync(
                             botClient,
                             statusMessage,
                             language,
+                            timeout,
                             cancellationToken);
                         return new(message, null, ReplayRenderWorkflowFailure.Timeout);
                     }
@@ -181,12 +182,13 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
                 }
 
                 DateTime timeoutStartedAt = rendererGotThisJob ? renderingStartedAt : queuedAt;
-                if (DateTime.UtcNow - timeoutStartedAt >= TimeSpan.FromSeconds(TimeoutSeconds))
+                if (DateTime.UtcNow - timeoutStartedAt >= timeout)
                 {
                     Message message = await EditTimeoutAsync(
                         botClient,
                         statusMessage,
                         language,
+                        timeout,
                         cancellationToken);
                     return new(message, null, ReplayRenderWorkflowFailure.Timeout);
                 }
@@ -234,6 +236,7 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
         ITelegramBotClient botClient,
         Message statusMessage,
         ILocalization language,
+        TimeSpan timeout,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -241,7 +244,7 @@ public sealed class ReplayRenderWorkflowService(ReplayRenderService replayRender
             botClient,
             LocalizationMessageHelper.ReplayTimeout(
                 language,
-                TimeoutSeconds.ToString(CultureInfo.InvariantCulture)),
+                timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture)),
             linkPreviewEnabled: true);
     }
 }

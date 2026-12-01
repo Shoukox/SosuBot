@@ -47,23 +47,14 @@ public sealed class PictureCommandsTests
     [InlineData(1366, 768)]
     [InlineData(800, 600)]
     [InlineData(1080, 1920)]
-    public void TheScorePictureIsTheSizeOfTheBackground(int width, int height)
+    [InlineData(5120, 2880)]
+    [InlineData(3000, 500)]
+    public void TheScorePictureIsTheSameSizeOverAnyBackground(int width, int height)
     {
         using MemoryStream picture = new ScoreCardGenerator().Generate(ScoreCard(Jpeg(width, height)));
         using Image<Rgba32> image = Image.Load<Rgba32>(picture);
 
-        Assert.Equal(width, image.Width);
-        Assert.Equal(height, image.Height);
-    }
-
-    [Fact]
-    public void HugeBackgroundsAreScaledDownKeepingTheirShape()
-    {
-        using MemoryStream picture = new ScoreCardGenerator().Generate(ScoreCard(Jpeg(5120, 2880)));
-        using Image<Rgba32> image = Image.Load<Rgba32>(picture);
-
-        Assert.Equal(ScoreCardGenerator.MaximumSide, image.Width);
-        Assert.Equal(1440, image.Height);
+        Assert.Equal((1920, 1080), (image.Width, image.Height));
     }
 
     [Theory]
@@ -75,8 +66,8 @@ public sealed class PictureCommandsTests
             ScoreCard(background is null ? null : Encoding.ASCII.GetBytes(background)));
         using Image<Rgba32> image = Image.Load<Rgba32>(picture);
 
-        Assert.Equal(ScoreCardGenerator.FallbackWidth, image.Width);
-        Assert.Equal(ScoreCardGenerator.FallbackHeight, image.Height);
+        Assert.Equal(ScoreCardGenerator.Width, image.Width);
+        Assert.Equal(ScoreCardGenerator.Height, image.Height);
     }
 
     [Fact]

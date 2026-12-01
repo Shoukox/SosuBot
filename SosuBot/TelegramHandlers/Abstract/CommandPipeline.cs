@@ -12,25 +12,25 @@ public sealed class CommandPipeline(ICommandRateLimits rateLimits)
 {
     public async Task RunAsync(CommandBase<Message> command, ICommandContext<Message> context)
     {
+        command.SetContext(context);
         if (await RefusedPolicyAsync(command, context.Update.From?.Id ?? context.Update.Chat.Id) is { } policy)
         {
             await context.Reply.SendAsync(RefusalText(policy, context.Language));
             return;
         }
 
-        command.SetContext(context);
         await command.ExecuteAsync();
     }
 
     public async Task RunAsync(CommandBase<CallbackQuery> command, ICommandContext<CallbackQuery> context)
     {
+        command.SetContext(context);
         if (await RefusedPolicyAsync(command, context.Update.From.Id) is { } policy)
         {
             await context.Reply.AnswerAsync(RefusalText(policy, context.Language));
             return;
         }
 
-        command.SetContext(context);
         await command.ExecuteAsync();
     }
 
@@ -46,6 +46,6 @@ public sealed class CommandPipeline(ICommandRateLimits rateLimits)
         if (command.RateLimit is not { } policy)
             return null;
 
-        return await rateLimits.IsAllowedAsync(policy, key) ? null : policy;
+        return await rateLimits.IsAllowedAsync(policy, key, await command.GetRateLimitCostAsync()) ? null : policy;
     }
 }

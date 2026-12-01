@@ -67,6 +67,7 @@ public sealed class RenderSkinSetCommand(ReplayRenderService replayRenderService
 
         await Context.Reply.SendAsync(language.render_skin_uploadSuccess);
         osuUserInDatabase.RenderSettings.SkinName = asciiSkinName;
+        osuUserInDatabase.RememberUploadedSkin(asciiSkinName);
     }
 }
 

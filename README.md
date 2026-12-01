@@ -235,18 +235,22 @@ difficulty means its hardest difficulty in the link's mode (`#osu`, `#taiko`, `#
 * `/start` - welcome and setup: text or picture answers, linking your nickname.
 * `/help` - the commands by category, with examples.
 * `/user [nickname]` - short info about a player by username; answers like `/userp` in a chat that chose pictures.
-* `/userp [nickname]` - a player's profile as a picture with game mode buttons.
+* `/userp [nickname]` - a player's profile as a picture with game mode buttons
+  (works, but is not shown in `/help`).
 * `/userid [user_id]` - short info about a player by user id.
-* `/last [nickname] [count]` - latest plays; score cards (5 at most) in a chat that chose pictures.
+* `/last [nickname] [count]` - latest plays; in a chat that chose pictures a score card, or one picture with several
+  scores (10 at most).
 * `/lastpassed [nickname] [count]` - `/last` for passed scores only.
 * `/score [beatmap_link] [nickname] [gamemode]` - your (or the player's) records on this map, 5 per page with buttons;
   answers like `/scorep` in a chat that chose pictures.
-* `/scorep [beatmap_link]` - your best record on this map as a picture over the map's background.
+* `/scorep [beatmap_link]` - your best record on this map as a picture over the map's background
+  (works, but is not shown in `/help`).
 * `/osucard [nickname] [gamemode]` - a profile card with the player's skills.
 * `/videopreview <text>` - reply to an osu! score link with this command to generate a video thumbnail
   (works, but is not shown in `/help`).
   The text supports nested `[color=#RRGGBB]...[/color]` and `[glow=0..40]...[/glow]` BB codes.
-* `/userbest [nickname] [gamemode]` - player's best plays.
+* `/userbest [nickname] [gamemode]` - player's best plays, 5 per page with buttons; a picture like the list on the
+  osu! website in a chat that chose pictures.
 * `/compare [nickname1] [nickname2] [gamemode]` - compare players; as a reply, compares you with the message author.
 * `/chatstats [gamemode]` - top 10 players in this chat.
 * `/exclude [nickname]` - exclude a user from chat top 10.
@@ -257,9 +261,9 @@ difficulty means its hardest difficulty in the link's mode (`#osu`, `#taiko`, `#
 * `/ranking [RU/UZ/country_code]` - top 20 players for a country (or global).
 * `/daily_stats` - Uzbekistan exclusive: daily stats for all scores from all players in the country.
 * `/track [users1-3]` - bot notifies you about new top50 scores of these players.
-* `/render` - replay rendering.
-* `/settings` - replay renderer settings.
-* `/setskin` - send your skin to the bot.
+* `/render` - replay rendering. Up to 10 renders per hour and 30 minutes of replay (20 with the experimental renderer); a 1080p render counts as two and may be half as long.
+* `/settings` - replay renderer settings: resolution (1280x720 or 1920x1080), volume, skin and more, kept in three presets.
+* `/setskin` - send your skin to the bot. Your own skins come first in the skin list of `/settings`.
 * `/info` - latest info about your osu profile from the bot.
 * `/calc [beatmap_link] [stats or accuracy] [mods]` - pp calculator for the map; the format depends on its ruleset.
 * `/botlang` - change bot language.

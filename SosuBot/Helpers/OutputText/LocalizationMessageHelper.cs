@@ -110,4 +110,27 @@ public static class LocalizationMessageHelper
         var culture = CultureInfo.GetCultureInfoByIetfLanguageTag(language.last_humanizerCulture);
         return endedAtUtc.Humanize(dateToCompareAgainst: DateTime.UtcNow, culture: culture);
     }
+
+    /// <summary>
+    /// «15 months ago» with the units of the osu! website: it keeps to a smaller unit for longer (119 minutes,
+    /// 47 hours, 61 days, 23 months) than Humanizer does.
+    /// </summary>
+    public static string WebsiteTimeAgo(ILocalization language, DateTime endedAtUtc, DateTime nowUtc)
+    {
+        const double daysPerYear = 365.2425;
+        TimeSpan age = nowUtc > endedAtUtc ? nowUtc - endedAtUtc : TimeSpan.Zero;
+        (TimeUnit unit, double value) = age switch
+        {
+            { TotalSeconds: < 119.5 } => (TimeUnit.Second, age.TotalSeconds),
+            { TotalMinutes: < 119.5 } => (TimeUnit.Minute, age.TotalMinutes),
+            { TotalHours: < 47.5 } => (TimeUnit.Hour, age.TotalHours),
+            { TotalDays: < 61.5 } => (TimeUnit.Day, age.TotalDays),
+            { TotalDays: < 23.5 * daysPerYear / 12 } => (TimeUnit.Month, age.TotalDays / daysPerYear * 12),
+            _ => (TimeUnit.Year, age.TotalDays / daysPerYear)
+        };
+
+        var culture = CultureInfo.GetCultureInfoByIetfLanguageTag(language.last_humanizerCulture);
+        return Configurator.Formatters.ResolveForCulture(culture)
+            .DateHumanize(unit, Tense.Past, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+    }
 }

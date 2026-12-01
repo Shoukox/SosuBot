@@ -181,6 +181,10 @@ namespace SosuBot.Migrations
                         .HasMaxLength(15)
                         .HasColumnType("character varying(15)");
 
+                    b.Property<string>("RenderPresets")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.Property<string>("RenderSettings")
                         .IsRequired()
                         .HasColumnType("jsonb");
@@ -203,6 +207,10 @@ namespace SosuBot.Migrations
                     b.Property<long?>("TaikoPlayTimeValue")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("UploadedSkins")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
                     b.HasKey("TelegramId");
 
                     b.ToTable("OsuUsers");
@@ -217,9 +225,11 @@ namespace SosuBot.Migrations
                             OsuMode = Playmode.Osu,
                             OsuUserId = 15319810L,
                             OsuUsername = "Shoukko",
-                            RenderSettings = "{\"VideoWidth\":1280,\"VideoHeight\":720,\"Encoder\":\"h264_nvenc\",\"SkinName\":\"default\",\"GeneralVolume\":0.5,\"MusicVolume\":0.5,\"SampleVolume\":0.5,\"BackgroundDim\":0.95,\"CursorSize\":1,\"SkipIntro\":true,\"HitErrorMeter\":true,\"AimErrorMeter\":false,\"HPBar\":true,\"ShowPP\":true,\"HitCounter\":true,\"IgnoreFailsInReplays\":false,\"Video\":false,\"Storyboard\":false,\"Mods\":true,\"KeyOverlay\":true,\"Combo\":true,\"Leaderboard\":false,\"StrainGraph\":true,\"MotionBlur\":false,\"UseExperimentalRenderer\":false,\"ManiaScrollSpeed\":25,\"ManiaScrollDirectionUp\":false,\"UseAutoPlay\":false,\"AutoBeatmapId\":null,\"AutoMods\":[]}",
+                            RenderPresets = "{\"Active\":1,\"Inactive\":{}}",
+                            RenderSettings = "{\"VideoWidth\":1280,\"VideoHeight\":720,\"Encoder\":\"h264_nvenc\",\"SkinName\":\"default\",\"GeneralVolume\":0.5,\"MusicVolume\":0.5,\"SampleVolume\":0.5,\"BackgroundDim\":0.95,\"CursorSize\":1,\"SkipIntro\":true,\"HitErrorMeter\":true,\"AimErrorMeter\":false,\"HPBar\":true,\"ShowPP\":true,\"HitCounter\":true,\"IgnoreFailsInReplays\":false,\"Video\":false,\"Storyboard\":false,\"Mods\":true,\"KeyOverlay\":true,\"Combo\":true,\"Leaderboard\":false,\"StrainGraph\":true,\"MotionBlur\":false,\"BeatmapColors\":false,\"BeatmapHitsounds\":false,\"UseExperimentalRenderer\":false,\"ManiaScrollSpeed\":25,\"ManiaScrollDirectionUp\":false,\"UseAutoPlay\":false,\"AutoBeatmapId\":null,\"AutoMods\":[]}",
                             StdPPValue = 0.0,
-                            TaikoPPValue = 0.0
+                            TaikoPPValue = 0.0,
+                            UploadedSkins = "[]"
                         });
                 });
 

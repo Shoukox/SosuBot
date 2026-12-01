@@ -24,12 +24,10 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         CreateBotCommand(OsuSetCommand.Commands[0], OsuSetCommand.Description),
         CreateBotCommand(OsuModeCommand.Commands[0], OsuModeCommand.Description),
         CreateBotCommand(OsuUserCommand.Commands[0], OsuUserCommand.Description),
-        CreateBotCommand(OsuUserPictureCommand.Commands[0], OsuUserPictureCommand.Description),
         CreateBotCommand(OsuUserIdCommand.Commands[0], OsuUserIdCommand.Description),
         CreateBotCommand(OsuLastWithCoverCommand.Commands[0], OsuLastWithCoverCommand.Description),
         CreateBotCommand(OsuLastPassedCommand.Commands[0], OsuLastPassedCommand.Description),
         CreateBotCommand(OsuScoreCommand.Commands[0], OsuScoreCommand.Description),
-        CreateBotCommand(OsuScorePictureCommand.Commands[0], OsuScorePictureCommand.Description),
         CreateBotCommand(OsuUserbestCommand.Commands[0], OsuUserbestCommand.Description),
         CreateBotCommand(OsuCompareCommand.Commands[0], OsuCompareCommand.Description),
         CreateBotCommand(OsuChatstatsCommand.Commands[0], OsuChatstatsCommand.Description),
@@ -99,9 +97,12 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         RegisterCommand<OsuUserPictureCommand>(OsuUserPictureCommand.Commands);
         RegisterCommand<OsuScoreCommand>(OsuScoreCommand.Commands);
         RegisterCommand<OsuScorePictureCommand>(OsuScorePictureCommand.Commands);
-        // In a chat that chose pictures in /start, /user and /score answer like /userp and /scorep, /last with score cards.
+        // In a chat that chose pictures in /start, /user and /score answer like /userp and /scorep, /last with a score card
+        // or a picture of the list, /userbest and /lastbest with a picture of the list.
         RegisterPictureVariant<OsuUserPictureCommand>(OsuUserCommand.Commands);
         RegisterPictureVariant<OsuScorePictureCommand>(OsuScoreCommand.Commands);
+        RegisterPictureVariant<OsuUserbestPictureCommand>(OsuUserbestCommand.Commands);
+        RegisterPictureVariant<OsuLastBestPictureCommand>(OsuLastBestCommand.Commands);
         RegisterPictureVariant<OsuLastPictureCommand>(OsuLastWithCoverCommand.Commands);
         RegisterPictureVariant<OsuLastPictureCommand>(OsuLastCommand.Commands);
         RegisterPictureVariant<OsuLastPassedPictureCommand>(OsuLastPassedCommand.Commands);

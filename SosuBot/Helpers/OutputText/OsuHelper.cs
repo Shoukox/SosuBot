@@ -106,8 +106,15 @@ public static partial class OsuHelper
         };
     }
 
-    public static InlineKeyboardMarkup GetRenderSettingsMarkup(RenderSettings config, ILocalization language)
+    public static InlineKeyboardMarkup GetRenderSettingsMarkup(OsuUser user, ILocalization language)
     {
+        RenderSettings config = user.RenderSettings;
+        string resolution = $"{language.render_menu_resolution}: {config.VideoWidth}x{config.VideoHeight}";
+        InlineKeyboardButton[] presets = Enumerable.Range(1, RenderPresets.Count)
+            .Select(preset => InlineKeyboardButton.WithCallbackData(
+                (preset == user.RenderPresets.Active ? Emojis.CheckMarkEmoji : "") + $"{language.render_menu_preset} {preset}",
+                $"rs preset {preset}"))
+            .ToArray();
         string generalVolume = language.render_menu_generalVolume;
         string musicVolume = language.render_menu_music;
         string sampleVolume = language.render_menu_effects;
@@ -128,6 +135,8 @@ public static partial class OsuHelper
         string combo = (config.Combo ? Emojis.CheckMarkEmoji : "") + language.render_menu_combo;
         string leaderboard = (config.Leaderboard ? Emojis.CheckMarkEmoji : "") + language.render_menu_leaderboard;
         string strainGraph = (config.StrainGraph ? Emojis.CheckMarkEmoji : "") + language.render_menu_strainGraph;
+        string beatmapColors = (config.BeatmapColors ? Emojis.CheckMarkEmoji : "") + language.render_menu_beatmapColors;
+        string beatmapHitsounds = (config.BeatmapHitsounds ? Emojis.CheckMarkEmoji : "") + language.render_menu_beatmapHitsounds;
         string useExperimentalRenderer = (config.UseExperimentalRenderer ? Emojis.CheckMarkEmoji : "") + language.render_menu_useExperimentalRenderer;
         string scrollSpeed = language.render_menu_scrollSpeed + ": " + config.ManiaScrollSpeed;
         string scrollDirection = language.render_menu_scrollDirection + ": " + (config.ManiaScrollDirectionUp ? "⬆️" : "⬇️");
@@ -135,6 +144,9 @@ public static partial class OsuHelper
         string resetSettings = language.render_menu_resetSettings;
         var ikm = new InlineKeyboardMarkup(
             [
+                [
+                    InlineKeyboardButton.WithCallbackData(resolution, $"rs resolution")
+                ],
                 [
                     InlineKeyboardButton.WithCallbackData($"{generalVolume}: {config.GeneralVolume*100:00}%", $"rs general-volume")
                 ],
@@ -175,6 +187,10 @@ public static partial class OsuHelper
                     InlineKeyboardButton.WithCallbackData(strainGraph, $"rs strain-graph"),
                 ],
                 [
+                    InlineKeyboardButton.WithCallbackData(beatmapColors, $"rs beatmap-colors"),
+                    InlineKeyboardButton.WithCallbackData(beatmapHitsounds, $"rs beatmap-hitsounds"),
+                ],
+                [
                     InlineKeyboardButton.WithCallbackData(useExperimentalRenderer, $"rs experimental-renderer"),
                 ],
                 [
@@ -184,6 +200,7 @@ public static partial class OsuHelper
                 [
                     InlineKeyboardButton.WithCallbackData(resetSettings, $"rs reset-settings"),
                 ],
+                presets,
             ]
         );
 

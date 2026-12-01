@@ -71,27 +71,28 @@ public class OsuLastBestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
             return;
         }
 
-        string osuUsernameForLastScores = player.Username!;
         string ruleset = lookup.Mode.ToRuleset();
 
         GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Best, new() { Limit = 200, Mode = ruleset });
         Score[] timeSortedUserBestScores = userBestScores!.Scores.Where(m => m.EndedAt > DateTime.UtcNow.Date.AddDays(-DateTime.UtcNow.Date.Day + 1)).ToArray();
         Score[] lastBestScores = userBestScores!.Scores.OrderByDescending(m => m.EndedAt).Take(limit).ToArray();
 
-        BeatmapExtended[] beatmaps = lastBestScores
-            .Select(async score => await _cachingHelper.GetOrCacheBeatmap(score.Beatmap!.Id!.Value, _osuApiV2))
+        await SendAsync(language, player, lookup.Mode, lastBestScores
+            .Select(score => (score, Array.IndexOf(userBestScores.Scores, score) + 1)).ToArray());
+    }
+
+    /// <summary>Answers with the scores, the newest first, each with its place among the player's best.</summary>
+    protected virtual async Task SendAsync(ILocalization language, UserExtend player, Playmode mode,
+        (Score Score, int Place)[] scores)
+    {
+        BeatmapExtended[] beatmaps = scores
+            .Select(async entry => await _cachingHelper.GetOrCacheBeatmap(entry.Score.Beatmap!.Id!.Value, _osuApiV2))
             .Select(t => t.Result).ToArray()!;
 
         var textToSend =
-            $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, $"<b>{osuUsernameForLastScores.EncodeHtml()}</b>")}\n\n";
-        for (var i = 0; i <= lastBestScores.Length - 1; i++)
-        {
-            Score score = lastBestScores[i];
-            BeatmapExtended beatmap = beatmaps[i];
-            int scoreIndexInBestScores = Array.IndexOf(userBestScores.Scores, score) + 1;
-
-            textToSend += $"{scoreIndexInBestScores}. " + ScoreText.Of(language, score, lookup.Mode, beatmap);
-        }
+            $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, $"<b>{player.Username.EncodeHtml()}</b>")}\n\n";
+        for (var i = 0; i <= scores.Length - 1; i++)
+            textToSend += $"{scores[i].Place}. " + ScoreText.Of(language, scores[i].Score, mode, beatmaps[i]);
 
         await Context.Reply.SendAsync(textToSend, splitValue: "\n\n");
     }

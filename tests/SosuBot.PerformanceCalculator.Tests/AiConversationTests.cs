@@ -159,10 +159,9 @@ public sealed class AiConversationTests
     [Fact]
     public void AnAddressedMessageKeepsItsOwnHiddenLinks()
     {
-        Message message = ChatMessage(1, SpeakerUser, "соня, глянь этот скор", entities:
-            [new MessageEntity { Type = MessageEntityType.TextLink, Offset = 12, Length = 4, Url = "https://osu.ppy.sh/scores/1" }]);
+        Message message = ChatMessage(1, SpeakerUser, "@sosubot глянь этот скор", entities:
+            [new MessageEntity { Type = MessageEntityType.TextLink, Offset = 15, Length = 4, Url = "https://osu.ppy.sh/scores/1" }]);
 
-        Assert.Equal("соня, глянь этот (https://osu.ppy.sh/scores/1) скор",
-            AiTriggers.Detect(message, "sosubot", BotId, hasOsuLink: true));
+        Assert.Equal("глянь этот (https://osu.ppy.sh/scores/1) скор", AiTriggers.Detect(message, "sosubot"));
     }
 }

@@ -130,6 +130,7 @@ public sealed class ReplayRenderPreparationService(
             scoreLink,
             modParameters,
             userSettings,
+            RenderLimits.IsHeavy(userSettings),
             cancellationToken);
     }
 
@@ -195,6 +196,7 @@ public sealed class ReplayRenderPreparationService(
             scoreLink,
             modParameters: [],
             userSettings,
+            heavy: false, // /postvideo always renders above 720p and keeps the full length
             cancellationToken);
     }
 
@@ -240,6 +242,7 @@ public sealed class ReplayRenderPreparationService(
         string? scoreLink,
         IReadOnlyCollection<string> modParameters,
         RenderSettings userSettings,
+        bool heavy,
         CancellationToken cancellationToken)
     {
         ReplayFile? replayInfo = null;
@@ -323,7 +326,7 @@ public sealed class ReplayRenderPreparationService(
         int lengthInSeconds = autoRequested
             ? autoBeatmap!.TotalLength ?? 0
             : (int)(replayInfo?.Length.TotalSeconds ?? 0);
-        if (lengthInSeconds > (useExperimentalRenderer ? 20 : 30) * 60)
+        if (lengthInSeconds > RenderLimits.MaximumLength(heavy, useExperimentalRenderer).TotalSeconds)
         {
             replayStream?.Dispose();
             return ReplayRenderPreparationResult.FailureResult(

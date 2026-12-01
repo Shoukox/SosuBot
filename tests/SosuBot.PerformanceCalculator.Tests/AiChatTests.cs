@@ -92,26 +92,26 @@ public sealed class AiChatTests
 
     [Theory]
     [InlineData("@sosubot подбери карту", "подбери карту")]
-    [InlineData("Соня, оцени скор", "Соня, оцени скор")]
-    [InlineData("сонь глянь", "сонь глянь")]
+    [InlineData("глянь @SosuBot", "глянь")]
+    [InlineData("Соня, оцени скор", null)]
+    [InlineData("сонь глянь", null)]
     [InlineData("просто болтаем", null)]
-    [InlineData("сонный я сегодня", null)]
-    public void GroupMessagesCallTheAiByMentionOrName(string text, string? expected)
+    public void OnlyAMentionCallsTheAi(string text, string? expected)
     {
-        Assert.Equal(expected, AiTriggers.Detect(GroupMessage(1, text), BotUsername, BotId, hasOsuLink: false));
+        Message privateMessage = GroupMessage(2, text);
+        privateMessage.Chat = new Chat { Id = 1, Type = ChatType.Private };
+
+        Assert.Equal(expected, AiTriggers.Detect(GroupMessage(1, text), BotUsername));
+        Assert.Equal(expected, AiTriggers.Detect(privateMessage, BotUsername));
     }
 
     [Fact]
-    public void RepliesToTheBotAndPrivateMessagesCallTheAi()
+    public void AReplyToTheBotCallsTheAiOnlyWithAMention()
     {
         Message botMessage = GroupMessage(1, "S rank 98%", userId: BotId);
-        Assert.Equal("ну как?", AiTriggers.Detect(GroupMessage(2, "ну как?", reply: botMessage), BotUsername, BotId, false));
 
-        Message privateMessage = GroupMessage(3, "привет");
-        privateMessage.Chat = new Chat { Id = 1, Type = ChatType.Private };
-        Assert.Equal("привет", AiTriggers.Detect(privateMessage, BotUsername, BotId, hasOsuLink: false));
-        // A beatmap link in a private chat still gets the beatmap card.
-        Assert.Null(AiTriggers.Detect(privateMessage, BotUsername, BotId, hasOsuLink: true));
+        Assert.Null(AiTriggers.Detect(GroupMessage(2, "ну как?", reply: botMessage), BotUsername));
+        Assert.Equal("ну как?", AiTriggers.Detect(GroupMessage(3, "@sosubot ну как?", reply: botMessage), BotUsername));
     }
 
     [Fact]

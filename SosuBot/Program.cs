@@ -158,6 +158,8 @@ internal class Program
         builder.Services.AddSingleton<UserProfileCardService>();
         builder.Services.AddSingleton<ScoreCardGenerator>();
         builder.Services.AddSingleton<ScoreCardService>();
+        builder.Services.AddSingleton<ScoreListCardGenerator>();
+        builder.Services.AddSingleton<ScoreListCardService>();
         builder.Services.AddSingleton<BeatmapCardGenerator>();
         builder.Services.AddSingleton<BeatmapCardService>();
         builder.Services.AddSingleton<ReplyStyleExamplesGenerator>();

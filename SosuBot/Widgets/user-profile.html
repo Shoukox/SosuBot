@@ -51,13 +51,13 @@ tabs();
 const s=D.s[m],d=m==D.m&&D.d||[];
 if(!s){$('sb').textContent='';$('b').innerHTML='<p class="mu">—</p>';return}
 const[gr,cr,pp,ac,pc,pt,lv,lp,ssh,ss,sh,sx,a,mc]=s;
-$('sb').textContent='#'+N(gr)+' · '+F(D.c)+' #'+N(cr);
+$('sb').textContent='#'+N(gr)+' | '+F(D.c)+' #'+N(cr);
 $('b').innerHTML='<div class="big"><div><div class="mu">pp</div><div class="pp">'+N(pp)+(d[0]?' <span class="d">'+d[0]+'</span>':'')+'</div></div>'
 +'<div><div class="mu">'+L.rank+'</div><div class="rk">#'+N(gr)+'</div></div></div>'
-+'<div class="bar"><i style="width:'+(lp|0)+'%"></i></div><div class="mu">lvl '+N(lv)+' · '+(lp|0)+'%</div>'
++'<div class="bar"><i style="width:'+(lp|0)+'%"></i></div><div class="mu">lvl '+N(lv)+' | '+(lp|0)+'%</div>'
 +'<div class="g">'+C(L.acc,N(ac,2)+'%',d[1])+C(L.pc,N(pc))+C(L.pt,N(pt)+' '+L.h,d[2])+C(L.mc,N(mc)+'x')+'</div>'
 +'<div class="gr">'+G('x','SS',ssh)+G('y','SS',ss)+G('x','S',sh)+G('y','S',sx)+G('z','A',a)+'</div>'
-+'<div class="mu">'+L.reg+': '+(D.r||'—')+' · '+L.ach+': '+(D.a||'—')+'</div>'}
++'<div class="mu">'+L.reg+': '+(D.r||'—')+' | '+L.ach+': '+(D.a||'—')+'</div>'}
 if(A){const i=document.createElement('img');i.src=A;$('av').append(i)}else $('av').textContent=(D.n||'?')[0].toUpperCase();
 if(B||K[1]){document.body.className='hero';const g=$('bg').style;
 if(B){g.backgroundImage='url('+B+')';g.backgroundColor=K[1]||'#222';$('bg').className='im'}

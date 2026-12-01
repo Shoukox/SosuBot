@@ -13,6 +13,7 @@ namespace SosuBot.Services.Synchronization
         // ARGV[1] = bucket capacity
         // ARGV[2] = refill rate, tokens per millisecond
         // ARGV[3] = bucket lifetime when idle, ms
+        // ARGV[4] = tokens this request takes
         // Tokens are kept fractional, so slow buckets (a few per hour) refill even between frequent requests.
         // Redis' own clock is used, so replicas with skewed clocks agree.
         private const string Script = @"
@@ -20,6 +21,7 @@ namespace SosuBot.Services.Synchronization
             local capacity = tonumber(ARGV[1])
             local refill_per_ms = tonumber(ARGV[2])
             local ttl_ms = tonumber(ARGV[3])
+            local cost = tonumber(ARGV[4])
 
             local time = redis.call('TIME')
             local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
@@ -35,8 +37,8 @@ namespace SosuBot.Services.Synchronization
             tokens = math.min(capacity, tokens + math.max(0, now - last) * refill_per_ms)
 
             local allowed = 0
-            if tokens >= 1 then
-                tokens = tokens - 1
+            if tokens >= cost then
+                tokens = tokens - cost
                 allowed = 1
             end
 
@@ -74,14 +76,15 @@ namespace SosuBot.Services.Synchronization
             _idleLifetimeMilliseconds = Math.Max(1_000, (long)Math.Ceiling(bucketCapacity / _refillRatePerMillisecond));
         }
 
-        public async Task<bool> IsAllowedAsync(string key)
+        public async Task<bool> IsAllowedAsync(string key, int cost = 1)
         {
             var redisKeys = new RedisKey[] { GetBucketKey(key) };
             var redisArgs = new RedisValue[]
             {
                 _bucketCapacity,
                 _refillRatePerMillisecond,
-                _idleLifetimeMilliseconds
+                _idleLifetimeMilliseconds,
+                cost
             };
 
             try

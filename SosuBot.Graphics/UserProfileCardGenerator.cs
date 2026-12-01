@@ -103,7 +103,7 @@ public sealed class UserProfileCardGenerator
         DrawText(context, Ellipsize(data.Username, nameFont, textWidth), nameFont, Color.White, textX, center.Y - 28,
             VerticalAlignment.Center);
 
-        string country = data.CountryCode is { Length: > 0 } code ? $" · {code.ToUpperInvariant()} {Rank(data.CountryRank)}" : "";
+        string country = data.CountryCode is { Length: > 0 } code ? $" | {code.ToUpperInvariant()} {Rank(data.CountryRank)}" : "";
         DrawText(context, Rank(data.GlobalRank) + country, _bold.CreateFont(34), Muted, textX, center.Y + 36,
             VerticalAlignment.Center);
     }
@@ -166,7 +166,7 @@ public sealed class UserProfileCardGenerator
         context.Fill(Chip, RoundedRectangle(Margin, barY, ContentWidth, 12, 6));
         if (progress > 0)
             context.Fill(Color.White, RoundedRectangle(Margin, barY, Math.Max(ContentWidth * progress, 12), 12, 6));
-        DrawText(context, $"lvl {Count(data.Level)} · {data.LevelProgress ?? 0}%", _bold.CreateFont(28), Muted, Margin,
+        DrawText(context, $"lvl {Count(data.Level)} | {data.LevelProgress ?? 0}%", _bold.CreateFont(28), Muted, Margin,
             barY + 38, VerticalAlignment.Center);
     }
 
@@ -231,7 +231,7 @@ public sealed class UserProfileCardGenerator
     private void DrawFooter(IImageProcessingContext context, UserProfileCardData data)
     {
         Font font = _bold.CreateFont(28);
-        string text = $"Registered: {data.Registered ?? "—"} · Achievements: {data.Achievements ?? "—"}";
+        string text = $"Registered: {data.Registered ?? "—"} | Achievements: {data.Achievements ?? "—"}";
         DrawText(context, Ellipsize(text, font, ContentWidth), font, Muted, Margin, 938, VerticalAlignment.Center);
     }
 

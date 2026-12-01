@@ -60,10 +60,10 @@ internal sealed class InMemoryCommandRateLimits : ICommandRateLimits
     public int Allowed { get; init; } = int.MaxValue;
     public List<(RateLimiterFactory.RateLimitPolicy Policy, long Key)> Checks { get; } = [];
 
-    public Task<bool> IsAllowedAsync(RateLimiterFactory.RateLimitPolicy policy, long key)
+    public Task<bool> IsAllowedAsync(RateLimiterFactory.RateLimitPolicy policy, long key, int cost = 1)
     {
         Checks.Add((policy, key));
-        int spent = _spent.GetValueOrDefault((policy, key)) + 1;
+        int spent = _spent.GetValueOrDefault((policy, key)) + cost;
         _spent[(policy, key)] = spent;
         return Task.FromResult(spent <= Allowed);
     }

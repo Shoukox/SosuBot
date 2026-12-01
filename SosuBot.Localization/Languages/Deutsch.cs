@@ -61,22 +61,19 @@ public sealed class Deutsch : ILocalization
         [
             new("/set Name", "Deinen osu!-Namen mit dem Bot verknüpfen. Befehle ohne Namen zeigen dann dich.", "/set mrekk"),
             new("/mode Modus", "Standard-Spielmodus für deine Befehle: osu, taiko, catch oder mania.", "/mode mania"),
-            new("/user [Name] [mode=Modus], /u", "Kurzes Spielerprofil: pp, Ränge, Genauigkeit, Spielanzahl. Sind in /start Bilder gewählt, antwortet er wie /userp.", "/user mrekk mode=mania"),
-            new("/userp [Name] [mode=Modus]", "Spielerprofil als Bild, darunter Knöpfe zum Wechseln des Spielmodus.", "/userp mrekk"),
+            new("/user [Name] [mode=Modus], /u", "Kurzes Spielerprofil: pp, Ränge, Genauigkeit, Spielanzahl.", "/user mrekk mode=mania"),
             new("/userid ID, /ui", "Spielerprofil über die numerische ID.", "/userid 7562902"),
-            new("/userbest [Name] [Modus], /best", "Die besten Scores des Spielers nach pp.", "/userbest mrekk"),
+            new("/userbest [Name] [Modus], /best", "Die besten Scores des Spielers nach pp, 5 pro Seite mit Knöpfen. Sind in /start Bilder gewählt, antwortet er mit einem Bild, wie das Profil auf der osu!-Website.", "/userbest mrekk"),
             new("/osucard [Name] [Modus]", "Eine Karte mit den Fähigkeiten des Spielers: Aim, Speed, Genauigkeit und mehr, aus seinen besten Scores.", "/osucard mrekk"),
             new("/compare Name1 [Name2] [Modus], /cmp", "Zwei Spieler vergleichen. Mit einem Namen vergleicht der Bot dich mit ihm.", "/compare mrekk whitecat"),
             new("/info, /update, /up", "Was der Bot über dein Konto weiß: verfolgte Scores, der letzte Score und die Top-Scores dieses Monats.")
         ]),
         new("scores", "🎯 Scores",
         [
-            new("/last [Name] [Anzahl], /l", "Letzte Spiele, auch Fails, mit pp. Sind in /start Bilder gewählt, schickt er Score-Karten, höchstens 5.", "/last mrekk 3"),
-            new("/ll [Name] [Anzahl]", "Wie /last, mit dem Cover der Beatmap.", "/ll mrekk"),
+            new("/last [Name] [Anzahl], /l", "Letzte Spiele, auch Fails, mit pp. Sind in /start Bilder gewählt, schickt er eine Score-Karte, mehrere Scores als ein Bild, höchstens 10.", "/last mrekk 3"),
             new("/lastpassed [Name] [Anzahl], /lp", "Nur die letzten bestandenen Spiele.", "/lp mrekk 5"),
-            new("/lastbest [Name] [Anzahl], /lb", "Die neuesten Scores aus dem Top des Spielers.", "/lb mrekk"),
-            new("/score [Beatmap-Link] [Name], /s", "Scores auf einer Beatmap, 5 pro Seite mit Knöpfen. Statt eines Links kannst du auf eine Nachricht mit der Beatmap antworten. Sind in /start Bilder gewählt, antwortet er wie /scorep.", "/score https://osu.ppy.sh/b/1500550"),
-            new("/scorep [Beatmap-Link]", "Der beste Score auf einer Beatmap als Bild über ihrem Hintergrund.", "/scorep https://osu.ppy.sh/b/1500550"),
+            new("/lastbest [Name] [Anzahl], /lb", "Die neuesten Scores aus dem Top des Spielers. Sind in /start Bilder gewählt, antwortet er mit einem Bild, wie /userbest.", "/lb mrekk"),
+            new("/score [Beatmap-Link] [Name], /s", "Scores auf einer Beatmap, 5 pro Seite mit Knöpfen. Statt eines Links kannst du auf eine Nachricht mit der Beatmap antworten.", "/score https://osu.ppy.sh/b/1500550"),
             new(".osr-Datei", "Schick eine Replay-Datei, und der Bot antwortet mit einer Karte: Beatmap, Genauigkeit, Combo, pp, Rang und Treffer.")
         ]),
         new("beatmaps", "🗺 Beatmaps",
@@ -89,7 +86,7 @@ public sealed class Deutsch : ILocalization
         new("render", "🎬 Rendern",
         [
             new("/render [auto +Mods]", "Ein Video aus einem Replay: antworte auf eine .osr-Datei, einen Score-Link oder einen Beatmap-Link (dann Autoplay).", "/render auto +HDDT"),
-            new("/settings", "Render-Einstellungen per Knopf: Lautstärke, Hintergrund-Dimmung, Skin und mehr. Nur im privaten Chat mit dem Bot."),
+            new("/settings", "Render-Einstellungen per Knopf: Auflösung, Lautstärke, Hintergrund-Dimmung, Skin, drei Presets und mehr. Nur im privaten Chat mit dem Bot."),
             new("/setskin", "Deinen Skin hochladen: schick eine .osk-Datei mit der Beschriftung /setskin."),
             new("/cursor Zahl", "Cursorgröße im Render, von 0.1 bis 2.0.", "/cursor 1.3"),
             new("/scroll Zahl", "Scrollgeschwindigkeit in mania-Renders, von 1 bis 40.", "/scroll 25")
@@ -148,6 +145,11 @@ public sealed class Deutsch : ILocalization
     public string command_userPicture_usage => "Beispiele:\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
     public string command_userId_usage => "Beispiel: <b>/userid 12345678</b>";
     public string command_userbest_usage => "Beispiele:\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
+    public string userbest_title => "Beste Performance";
+    public string lastBest_title => "Neueste beste Performance";
+    public string last_title => "Letzte Spiele";
+    public string userbest_artist => "von {}";
+    public string userbest_weighted => "{}% gewichtet";
     public string command_compare_usage => "Beispiele:\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
     public string command_score_usage => "Beispiele:\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> als Antwort auf eine Nachricht mit Beatmap-Link";
     public string command_scorePicture_usage => "Beispiele:\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> als Antwort auf eine Nachricht mit Beatmap-Link";
@@ -160,7 +162,7 @@ public sealed class Deutsch : ILocalization
     public string randomBeatmap_usage => "/rnd [osu/mania/taiko/catch]";
     public string osuCard_usage => "/osucard [nickname] [osu/mania/taiko/catch]\n" +
                                    "Der Modus kann auch als <b>mode=mania</b> angegeben werden.";
-    public string osuCard_caption => "<b>{}</b> · <b>{}</b>\nBerechnete Best-Scores: <b>{}/{}</b>.";
+    public string osuCard_caption => "<b>{}</b> | <b>{}</b>\nBerechnete Best-Scores: <b>{}/{}</b>.";
     public string osuCard_calculationFailed =>
         $"{error_baseMessage}\nDie Fähigkeiten konnten nicht aus den Best-Scores berechnet werden.";
     public string videoPreview_usage =>
@@ -249,6 +251,7 @@ public sealed class Deutsch : ILocalization
     public string render_settings_privateOnly => "Nutze diesen Befehl nur im privaten Chat mit dem Bot.";
     public string render_settings_useScrollSpeed => "Gib dem Bot /scroll deine_Zahl ein. Zum Beispiel /scroll 25.0";
     public string render_settings_useCursorChange => "Gib dem Bot /cursor deine_Zahl ein. Zum Beispiel /cursor 1.3";
+    public string render_settings_motionBlurOnlyDanser => "Motion Blur ist an. Es wirkt nur in danser: Der Experimental Renderer nutzt diese Einstellung nicht.";
     public string render_settings_invalidScrollSpeed => "Das scheint nicht die richtige Bildlaufgeschwindigkeit zu sein. Bereich: 1.0 bis 40.0";
     public string render_settings_invalidCursorSize => "Das scheint nicht die richtige Größe des Cursors zu sein. Bereich: 0.1 bis 2.0";
     public string render_settings_scrollSpeedUpdated => "Deine Scroll-Geschwindigkeit wurde auf {} geändert.";
@@ -303,7 +306,6 @@ public sealed class Deutsch : ILocalization
     public string topicBot_noBlockedTopics => "Der Bot antwortet in allen Themen dieses Chats.";
     public string topicBot_blockedTopics => "Der Bot ist in Themen mit diesen IDs deaktiviert:";
 
-    public string beatmapLeaderboard_adminOnly => "Zugriff verweigert.";
     public string beatmapLeaderboard_lastBeatmapNotFound => "Der Bot konnte die letzte Beatmap in diesem Chat nicht finden";
     public string beatmapLeaderboard_failedBeatmapInfo => "Beatmap-Informationen konnten nicht geladen werden.";
     public string beatmapLeaderboard_progress => "{} Spieler im Chat gefunden...\nPrüfe die Scores jedes Spielers auf der Map.\n\nDas dauert ca. {}s...";
@@ -317,7 +319,7 @@ public sealed class Deutsch : ILocalization
     public string score_noLeaderboardNoOnlineScores => "Wenn die Map kein Leaderboard hat, hat niemand Online-Scores darauf.";
     public string score_replayAvailable => "Um diesen Score zu rendern, sende bitte /render als Antwort auf diese Nachricht.";
     
-    public string replayRender_rateLimit => "Langsamer! Maximal 10 Anfragen pro Stunde sind erlaubt.";
+    public string replayRender_rateLimit => "Langsamer! Maximal 10 Renderings pro Stunde sind erlaubt, ein Rendering in 1080p zählt doppelt.";
     public string replayRender_serverDown => "Sieht aus, als wäre der Server gerade offline. Versuch es später erneut.";
     public string replayRender_noRenderers => "Derzeit keine freien Renderer verfügbar. Bitte später erneut versuchen.";
     public string replayRender_scoreNotFound => "<a href=\"{}\">Score</a> wurde nicht gefunden";
@@ -342,7 +344,7 @@ public sealed class Deutsch : ILocalization
     public string replayRender_skinDownload => "\n<a href=\"{}\">Skin herunterladen</a>";
     public string replayRender_defaultSkin => "\nDer integrierte Standardskin wurde verwendet.";
     public string replayRender_cancelled => "Render abgebrochen.";
-    public string replayRender_beatmapLengthTooLong => "Die Karte in diesem Replay dauert zu lange. Probiere eine Karte aus, die weniger als 30 Minuten dauert. Für den experimentellen Renderer ist die Obergrenze auf 20 Minuten festgelegt.";
+    public string replayRender_beatmapLengthTooLong => "Die Karte in diesem Replay dauert zu lange. Probiere eine Karte aus, die weniger als 30 Minuten dauert. Für den experimentellen Renderer ist die Obergrenze auf 20 Minuten festgelegt. In 1080p gilt die Hälfte: 15 und 10 Minuten.";
 
     public string postVideo_usage => "Verwende /postvideo mit einem osu!-Score-Link oder antworte mit diesem Befehl auf eine Score-Nachricht.";
     
@@ -370,8 +372,12 @@ public sealed class Deutsch : ILocalization
     public string render_menu_combo => "Combo";
     public string render_menu_leaderboard => "Leaderboard";
     public string render_menu_strainGraph => "Strain Graph";
+    public string render_menu_beatmapColors => "Beatmap Colours";
+    public string render_menu_beatmapHitsounds => "Beatmap Hitsounds";
     public string render_menu_useExperimentalRenderer => "Use Experimental Renderer";
     public string render_menu_resetSettings => "Einstellungen zurücksetzen";
+    public string render_menu_resolution => "Auflösung";
+    public string render_menu_preset => "Preset";
     public string render_menu_scrollSpeed => "Scroll Speed";
     public string render_menu_scrollDirection => "Scroll Direction";
     public string render_menu_cursorSize => "Cursor Size";

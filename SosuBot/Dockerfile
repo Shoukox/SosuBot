@@ -2,7 +2,8 @@
 
 # Build the stateless rosu-pp C ABI wrapper on Debian/glibc. The Rust SDK does
 # not flow into the final image.
-FROM rust:1.100.0-bookworm AS native-build
+# Keep in step with rust-toolchain.toml of rosu-pp-native (Dependabot does not bump it).
+FROM rust:1.94.0-bookworm AS native-build
 WORKDIR /src/rosu-pp-native
 COPY ["SosuBot.PerformanceCalculator/Calculators/Rosu/Native/rosu-pp-native/Cargo.toml", "SosuBot.PerformanceCalculator/Calculators/Rosu/Native/rosu-pp-native/Cargo.lock", "SosuBot.PerformanceCalculator/Calculators/Rosu/Native/rosu-pp-native/rust-toolchain.toml", "./"]
 COPY ["SosuBot.PerformanceCalculator/Calculators/Rosu/Native/rosu-pp-native/src", "./src"]
@@ -45,7 +46,7 @@ RUN --mount=type=secret,id=sixlabors_license,target=/src/.secrets/sixlabors.lic 
 # production image. CI builds and runs this target directly.
 FROM build AS calculator-smoke-publish
 WORKDIR /src
-RUN dotnet publish "./tests/SosuBot.PerformanceCalculator.Smoke/SosuBot.PerformanceCalculator.Smoke.csproj" \
+RUN --mount=type=secret,id=sixlabors_license,target=/src/.secrets/sixlabors.lic     dotnet publish "./tests/SosuBot.PerformanceCalculator.Smoke/SosuBot.PerformanceCalculator.Smoke.csproj" \
     -c Release -o /app/calculator-smoke /p:UseAppHost=false --no-restore
 
 FROM base AS calculator-smoke

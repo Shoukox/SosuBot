@@ -16,21 +16,19 @@ namespace SosuBot.Graphics;
 /// </summary>
 public sealed class BeatmapCardGenerator
 {
-    public const int Width = ReplayCardGenerator.Width;
-    private const float RowHeight = 136, FirstRowY = ReplayCardGenerator.HeaderHeight + 30, BottomMargin = 24;
+    /// <summary>The card has room for the rows of both scoring systems.</summary>
+    public const int Width = ReplayCardGenerator.Width, Height = FirstRowY + 2 * RowHeight + BottomMargin;
+    private const int RowHeight = 136, FirstRowY = ReplayCardGenerator.HeaderHeight + 30, BottomMargin = 24;
 
     private readonly ReplayCardGenerator _header = new();
     private readonly FontFamily _extraBold = CardFonts.Shared.ExtraBold;
-
-    /// <summary>The height of a card with this many rows of presets.</summary>
-    public static int HeightFor(int rows) => (int)(FirstRowY + Math.Max(rows, 1) * RowHeight + BottomMargin);
 
     /// <summary>The card as PNG.</summary>
     public MemoryStream Generate(BeatmapCardData data)
     {
         ArgumentNullException.ThrowIfNull(data);
 
-        using Image<Rgba32> card = new(Width, HeightFor(data.Presets.Count));
+        using Image<Rgba32> card = new(Width, Height);
         using Image<Rgba32>? cover = TryLoad(data.Background);
         Color tint = cover is null ? ReplayCardGenerator.FallbackTint : ReplayCardGenerator.PanelTint(cover);
 
@@ -55,7 +53,7 @@ public sealed class BeatmapCardGenerator
                 StarRating = data.StarRating,
                 Mods = data.Mods
             });
-            DrawPresets(context, data.Presets, card.Height);
+            DrawPresets(context, data.Presets);
         });
 
         MemoryStream output = new();
@@ -64,9 +62,9 @@ public sealed class BeatmapCardGenerator
         return output;
     }
 
-    private void DrawPresets(IImageProcessingContext context, IReadOnlyList<PpPresetRow> rows, int height)
+    private void DrawPresets(IImageProcessingContext context, IReadOnlyList<PpPresetRow> rows)
     {
-        var painter = new ScoreStatsPainter(Width, height, System.Numerics.Matrix3x2.Identity);
+        var painter = new ScoreStatsPainter(Width, Height, System.Numerics.Matrix3x2.Identity);
         Font titleFont = _extraBold.CreateFont(24);
         for (var i = 0; i < rows.Count; i++)
         {

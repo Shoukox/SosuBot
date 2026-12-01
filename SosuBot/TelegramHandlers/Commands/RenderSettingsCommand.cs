@@ -32,7 +32,7 @@ public sealed class RenderSettingsCommand(BotContext database) : CommandBase<Mes
             return;
         }
 
-        await Context.Reply.SendAsync(language.render_settings_title, replyMarkup: OsuHelper.GetRenderSettingsMarkup(osuUserInDatabase.RenderSettings, language));
+        await Context.Reply.SendAsync(language.render_settings_title, replyMarkup: OsuHelper.GetRenderSettingsMarkup(osuUserInDatabase, language));
     }
 }
 

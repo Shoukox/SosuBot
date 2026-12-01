@@ -61,22 +61,19 @@ public sealed class English : ILocalization
         [
             new("/set nickname", "Link your osu! nickname to the bot. Commands without a nickname then show you.", "/set mrekk"),
             new("/mode mode", "Default game mode for your commands: osu, taiko, catch or mania.", "/mode mania"),
-            new("/user [nickname] [mode=mode], /u", "Short player profile: pp, ranks, accuracy, play count. With pictures chosen in /start it answers like /userp.", "/user mrekk mode=mania"),
-            new("/userp [nickname] [mode=mode]", "Player profile as a picture, with buttons to switch the game mode.", "/userp mrekk"),
+            new("/user [nickname] [mode=mode], /u", "Short player profile: pp, ranks, accuracy, play count.", "/user mrekk mode=mania"),
             new("/userid id, /ui", "Player profile by numeric id.", "/userid 7562902"),
-            new("/userbest [nickname] [mode], /best", "The player's best scores by pp.", "/userbest mrekk"),
+            new("/userbest [nickname] [mode], /best", "The player's best scores by pp, 5 per page with buttons. With pictures chosen in /start it answers with a picture, like the profile on the osu! website.", "/userbest mrekk"),
             new("/osucard [nickname] [mode]", "A card with the player's skills: aim, speed, accuracy and more, from their best scores.", "/osucard mrekk"),
             new("/compare nickname1 [nickname2] [mode], /cmp", "Compare two players. With one nickname the bot compares you with them.", "/compare mrekk whitecat"),
             new("/info, /update, /up", "What the bot knows about your account: tracked scores, the last score and this month's top scores.")
         ]),
         new("scores", "🎯 Scores",
         [
-            new("/last [nickname] [count], /l", "Recent plays, fails included, with pp. With pictures chosen in /start it sends score cards, 5 at most.", "/last mrekk 3"),
-            new("/ll [nickname] [count]", "Like /last, with the beatmap cover.", "/ll mrekk"),
+            new("/last [nickname] [count], /l", "Recent plays, fails included, with pp. With pictures chosen in /start it sends a score card, or one picture with several scores, 10 at most.", "/last mrekk 3"),
             new("/lastpassed [nickname] [count], /lp", "Only recent passed plays.", "/lp mrekk 5"),
-            new("/lastbest [nickname] [count], /lb", "The newest scores from the player's top.", "/lb mrekk"),
-            new("/score [beatmap link] [nickname], /s", "Scores on a beatmap, 5 per page with buttons. Instead of a link you can reply to a message with the beatmap. With pictures chosen in /start it answers like /scorep.", "/score https://osu.ppy.sh/b/1500550"),
-            new("/scorep [beatmap link]", "The best score on a beatmap as a picture over its background.", "/scorep https://osu.ppy.sh/b/1500550"),
+            new("/lastbest [nickname] [count], /lb", "The newest scores from the player's top. With pictures chosen in /start it answers with a picture, like /userbest.", "/lb mrekk"),
+            new("/score [beatmap link] [nickname], /s", "Scores on a beatmap, 5 per page with buttons. Instead of a link you can reply to a message with the beatmap.", "/score https://osu.ppy.sh/b/1500550"),
             new(".osr file", "Send a replay file and the bot answers with a card: beatmap, accuracy, combo, pp, rank and hits.")
         ]),
         new("beatmaps", "🗺 Beatmaps",
@@ -89,7 +86,7 @@ public sealed class English : ILocalization
         new("render", "🎬 Render",
         [
             new("/render [auto +mods]", "A video of a replay: reply to an .osr file, a score link or a beatmap link (then it's autoplay).", "/render auto +HDDT"),
-            new("/settings", "Render settings with buttons: volume, background dim, skin and more. Only in a private chat with the bot."),
+            new("/settings", "Render settings with buttons: resolution, volume, background dim, skin, three presets and more. Only in a private chat with the bot."),
             new("/setskin", "Upload your skin: send an .osk file with the caption /setskin."),
             new("/cursor number", "Cursor size in renders, from 0.1 to 2.0.", "/cursor 1.3"),
             new("/scroll number", "Scroll speed in mania renders, from 1 to 40.", "/scroll 25")
@@ -148,6 +145,11 @@ public sealed class English : ILocalization
     public string command_userPicture_usage => "Examples:\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
     public string command_userId_usage => "Example: <b>/userid 12345678</b>";
     public string command_userbest_usage => "Examples:\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
+    public string userbest_title => "Best Performance";
+    public string lastBest_title => "Latest Best Performance";
+    public string last_title => "Recent Plays";
+    public string userbest_artist => "by {}";
+    public string userbest_weighted => "weighted {}%";
     public string command_compare_usage => "Examples:\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
     public string command_score_usage => "Examples:\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> as a reply to a message with a beatmap link";
     public string command_scorePicture_usage => "Examples:\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> as a reply to a message with a beatmap link";
@@ -160,7 +162,7 @@ public sealed class English : ILocalization
     public string randomBeatmap_usage => "/rnd [osu/mania/taiko/catch]";
     public string osuCard_usage => "/osucard [nickname] [osu/mania/taiko/catch]\n" +
                                    "The mode can also be specified as <b>mode=mania</b>.";
-    public string osuCard_caption => "<b>{}</b> · <b>{}</b>\nCalculated best scores: <b>{}/{}</b>.";
+    public string osuCard_caption => "<b>{}</b> | <b>{}</b>\nCalculated best scores: <b>{}/{}</b>.";
     public string osuCard_calculationFailed =>
         $"{error_baseMessage}\nCould not calculate skills from the player's best scores.";
     public string videoPreview_usage =>
@@ -256,6 +258,7 @@ public sealed class English : ILocalization
     public string render_settings_privateOnly => "Use this command only in a private chat with the bot.";
     public string render_settings_useScrollSpeed => "Type /scroll your_number in the bot. For example, /scroll 25.0";
     public string render_settings_useCursorChange => "Type /cursor your_number in the bot. For example, /cursor 1.3";
+    public string render_settings_motionBlurOnlyDanser => "Motion Blur is on. It only applies to danser: the Experimental Renderer does not use this setting.";
     public string render_settings_invalidScrollSpeed => "That doesn't seem like the correct scroll speed. Range: 1.0 to 40.0";
     public string render_settings_invalidCursorSize => "That doesn't seem like the correct cursor size. Range: 0.1 to 2.0";
     public string render_settings_scrollSpeedUpdated => "Your scroll speed has been changed to {}.";
@@ -310,7 +313,6 @@ public sealed class English : ILocalization
     public string topicBot_noBlockedTopics => "The bot responds in all topics in this chat.";
     public string topicBot_blockedTopics => "The bot is disabled in topics with these IDs:";
 
-    public string beatmapLeaderboard_adminOnly => "Access denied.";
     public string beatmapLeaderboard_lastBeatmapNotFound => "Bot could not find the last beatmap in this chat";
     public string beatmapLeaderboard_failedBeatmapInfo => "Failed to get beatmap information.";
     public string beatmapLeaderboard_progress => "Found {} players in the chat...\nChecking each player's scores on the map.\n\nThis will take around {}s...";
@@ -324,7 +326,7 @@ public sealed class English : ILocalization
     public string score_noLeaderboardNoOnlineScores => "If the map has no leaderboard, nobody has online scores on it.";
     public string score_replayAvailable => "To render this score, reply to this message with /render.";
 
-    public string replayRender_rateLimit => "Slow down! Maximum 10 requests per hour are allowed.";
+    public string replayRender_rateLimit => "Slow down! Maximum 10 renders per hour are allowed, a 1080p render counts as two.";
     public string replayRender_serverDown => "Looks like the server is currently down. Try again later.";
     public string replayRender_noRenderers => "No available renderers right now. Please try again later.";
     public string replayRender_scoreNotFound => "<a href=\"{}\">Score</a> was not found";
@@ -349,7 +351,7 @@ public sealed class English : ILocalization
     public string replayRender_skinDownload => "\n<a href=\"{}\">Download skin</a>";
     public string replayRender_defaultSkin => "\nThe built-in default skin was used.";
     public string replayRender_cancelled => "Render was cancelled.";
-    public string replayRender_beatmapLengthTooLong => "The map in this replay is too long. Try a map that lasts less than 30 minutes. The limit for the experimental renderer is 20 minutes.";
+    public string replayRender_beatmapLengthTooLong => "The map in this replay is too long. Try a map that lasts less than 30 minutes. The limit for the experimental renderer is 20 minutes. In 1080p the limits are half as long: 15 and 10 minutes.";
 
     public string postVideo_usage => "Use /postvideo with an osu! score link, or reply to a score message with this command.";
 
@@ -377,8 +379,12 @@ public sealed class English : ILocalization
     public string render_menu_combo => "Combo";
     public string render_menu_leaderboard => "Leaderboard";
     public string render_menu_strainGraph => "Strain Graph";
+    public string render_menu_beatmapColors => "Beatmap Colours";
+    public string render_menu_beatmapHitsounds => "Beatmap Hitsounds";
     public string render_menu_useExperimentalRenderer => "Use Experimental Renderer";
     public string render_menu_resetSettings => "Reset settings";
+    public string render_menu_resolution => "Resolution";
+    public string render_menu_preset => "Preset";
     public string render_menu_scrollSpeed => "Scroll Speed";
     public string render_menu_scrollDirection => "Scroll Direction";
     public string render_menu_cursorSize => "Cursor Size";

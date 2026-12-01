@@ -21,6 +21,11 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
     private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
     private readonly BotContext _database = database;
 
+    public override async Task<int> GetRateLimitCostAsync() =>
+        await _database.OsuUsers.FindAsync(Context.Update.From!.Id) is { } osuUser
+            ? RenderLimits.Cost(osuUser.RenderSettings)
+            : 1;
+
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();

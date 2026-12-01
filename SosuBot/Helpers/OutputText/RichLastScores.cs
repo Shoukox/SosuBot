@@ -45,7 +45,7 @@ public static class RichLastScores
         IReadOnlyList<LastScoreEntry> entries)
     {
         var html = new StringBuilder();
-        html.Append($"<h3><a href=\"{UserHelper.GetUserProfileUrl(userId)}\">{usernameHtml}</a> · {gamemode}</h3>");
+        html.Append($"<h3><a href=\"{UserHelper.GetUserProfileUrl(userId)}\">{usernameHtml}</a> | {gamemode}</h3>");
 
         for (var i = 0; i < entries.Count; i++)
         {
@@ -55,7 +55,7 @@ public static class RichLastScores
             string counter = entries.Count > 1 ? $"{i + 1}. " : "";
             string cover = OsuConstants.BeatmapCover(entry.BeatmapsetId);
             html.Append($"<figure><img src=\"{cover}\"/><figcaption>{counter}<b>{entry.TitleHtml}</b> [{entry.VersionHtml}]" +
-                        $"<cite>{entry.Status} · {entry.StarsText}⭐</cite></figcaption></figure>");
+                        $"<cite>{entry.Status} | {entry.StarsText}⭐</cite></figcaption></figure>");
 
             html.Append("<table bordered compact><tr><th>Rank</th><th>PP</th><th>Acc</th><th>Combo</th></tr>" +
                         $"<tr><td align=\"center\">{entry.RankText}</td>" +
@@ -63,8 +63,8 @@ public static class RichLastScores
                         $"<td align=\"center\">{entry.AccuracyText}%</td>" +
                         $"<td align=\"center\">{entry.Combo}x/{entry.MaxComboText}x</td></tr></table>");
 
-            string globalRank = entry.GlobalRank is { } rank ? $"<mark>{language.last_globalRank.Fill([$"{rank}"])}</mark> · " : "";
-            html.Append($"<p>{globalRank}➕<b>{entry.ModsText}</b> · {entry.HitsText}/{entry.Misses}❌ · " +
+            string globalRank = entry.GlobalRank is { } rank ? $"<mark>{language.last_globalRank.Fill([$"{rank}"])}</mark> | " : "";
+            html.Append($"<p>{globalRank}➕<b>{entry.ModsText}</b> | {entry.HitsText}/{entry.Misses}❌ | " +
                         $"{entry.CompletionText}% {language.richLast_completion}<br/><i>{entry.IfFcText}</i></p>");
 
             if (entry.TooManyObjects)

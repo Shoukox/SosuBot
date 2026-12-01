@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
 using SosuBot.Database;
+using SosuBot.Database.Database.Models;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
@@ -7,7 +8,6 @@ using SosuBot.Localization;
 using SosuBot.Services;
 using SosuBot.TelegramHandlers.Abstract;
 using System.Globalization;
-using System.Net.Sockets;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.ReplyMarkups;
@@ -72,10 +72,14 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
             "combo" => Combo,
             "leaderboard" => Leaderboard,
             "strain-graph" => StrainGraph,
+            "beatmap-colors" => BeatmapColors,
+            "beatmap-hitsounds" => BeatmapHitsounds,
             "experimental-renderer" => ExperimentalRenderer,
             "scroll-speed" => ScrollSpeed,
             "scroll-direction" => ScrollDirection,
             "cursor-size" => CursorSize,
+            "resolution" => Resolution,
+            "preset" => () => Preset(settingValue),
             "home" => Home,
             "reset-settings" => ResetSettings,
             // setters
@@ -98,7 +102,7 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
     async Task Home()
     {
         ILocalization language = Context.GetLocalization();
-        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, language.render_settings_title, replyMarkup: OsuHelper.GetRenderSettingsMarkup(_osuUser.RenderSettings, language));
+        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, language.render_settings_title, replyMarkup: OsuHelper.GetRenderSettingsMarkup(_osuUser, language));
     }
 
     Task GeneralVolume() => PercentMenu("set-general-volume", _osuUser.RenderSettings.GeneralVolume, 0.1,
@@ -183,30 +187,28 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
             return;
         }
 
-        List<string>? availableSkins = null;
-        try
-        {
-            availableSkins = (await _replayRenderService.GetAvailableSkins())!.ToList() ?? [];
-        }
-        catch (HttpRequestException ex) when (ex.InnerException is SocketException socketException && socketException.ErrorCode == 10061)
+        IEnumerable<string>? availableSkins = await _replayRenderService.GetAvailableSkins();
+        if (availableSkins is null)
         {
             await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_serverOfflineUseSetSkin);
             return;
         }
 
-        availableSkins.Add("default");
-        int totalPages = (int)Math.Ceiling(availableSkins.Count / 7.0);
-        availableSkins = availableSkins.Skip((page - 1) * 7).Take(7).ToList();
-        if (availableSkins.ToList().Count == 0)
+        IReadOnlyList<RenderSkin> skins =
+            RenderSkinList.Build(availableSkins, _osuUser.UploadedSkins, _osuUser.RenderSettings.SkinName);
+        int totalPages = (int)Math.Ceiling(skins.Count / 7.0);
+        List<RenderSkin> pageSkins = skins.Skip((page - 1) * 7).Take(7).ToList();
+        if (pageSkins.Count == 0)
         {
             await Context.Reply.AnswerAsync();
             return;
         }
 
-        string renderSkinNameNoOsk = _osuUser.RenderSettings.SkinName.EndsWith(".osk") ? _osuUser.RenderSettings.SkinName[..^4] : _osuUser.RenderSettings.SkinName;
-        IEnumerable<InlineKeyboardButton[]> availableSkinsAsIkm = availableSkins.Select(m => m.EndsWith(".osk") ? m[..^4] : m).Select(m => new InlineKeyboardButton[]
+        IEnumerable<InlineKeyboardButton[]> availableSkinsAsIkm = pageSkins.Select(skin => new InlineKeyboardButton[]
         {
-            InlineKeyboardButton.WithCallbackData(renderSkinNameNoOsk == m ? Emojis.CheckMarkEmoji + m : m, $"rs ss {m}")
+            InlineKeyboardButton.WithCallbackData(
+                (skin.IsSelected ? Emojis.CheckMarkEmoji : "") + (skin.IsOwn ? Emojis.StarEmoji : "") + skin.Name,
+                $"rs ss {skin.Name}")
         });
 
         var ikm = new InlineKeyboardMarkup(
@@ -223,8 +225,7 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
     {
         if (settingValue is null) throw new NullReferenceException();
 
-        string[] splittedSettingValue = settingValue.Split(' ');
-        _osuUser.RenderSettings.SkinName = settingValue + ".osk";
+        _osuUser.RenderSettings.SkinName = RenderSkinList.ToSkinName(settingValue);
 
         int.TryParse(Context.Update.Message!.ReplyMarkup!.InlineKeyboard.First(m => m.Any(m => m.Text is "<")).First().CallbackData!.Split(' ').Last(), out int pageBefore);
         int currentPage = pageBefore + 1;
@@ -234,6 +235,22 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
     async Task SetCustomSkin(string? settingData)
     {
         await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_useSetSkin);
+    }
+
+    async Task Resolution()
+    {
+        RenderSettings settings = _osuUser.RenderSettings;
+        (settings.VideoWidth, settings.VideoHeight) = RenderLimits.IsHeavy(settings)
+            ? (RenderLimits.DefaultWidth, RenderLimits.DefaultHeight)
+            : (RenderLimits.HighWidth, RenderLimits.HighHeight);
+        await Home();
+    }
+
+    async Task Preset(string? settingValue)
+    {
+        if (int.TryParse(settingValue, out int preset))
+            _osuUser.SwitchRenderPreset(preset);
+        await Home();
     }
 
     async Task HitErrorMeter()
@@ -252,6 +269,9 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
     {
         _osuUser.RenderSettings.MotionBlur = !_osuUser.RenderSettings.MotionBlur;
         await Home();
+
+        if (_osuUser.RenderSettings.MotionBlur)
+            await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_motionBlurOnlyDanser, showAlert: true);
     }
 
     async Task HpBar()
@@ -317,6 +337,18 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
     async Task StrainGraph()
     {
         _osuUser.RenderSettings.StrainGraph = !_osuUser.RenderSettings.StrainGraph;
+        await Home();
+    }
+
+    async Task BeatmapColors()
+    {
+        _osuUser.RenderSettings.BeatmapColors = !_osuUser.RenderSettings.BeatmapColors;
+        await Home();
+    }
+
+    async Task BeatmapHitsounds()
+    {
+        _osuUser.RenderSettings.BeatmapHitsounds = !_osuUser.RenderSettings.BeatmapHitsounds;
         await Home();
     }
 

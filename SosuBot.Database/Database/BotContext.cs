@@ -117,6 +117,36 @@ public class BotContext : DbContext
             .HasConversion(renderSettingsConverter, renderSettingsComparer)
             .HasColumnType("jsonb");
 
+        // Convert render presets
+        var renderPresetsComparer = new ValueComparer<RenderPresets>(
+            (l, r) => JsonSerializer.Serialize(l) == JsonSerializer.Serialize(r),
+            v => JsonSerializer.Serialize(v).GetHashCode(),
+            v => JsonSerializer.Deserialize<RenderPresets>(
+                    JsonSerializer.Serialize(v))!
+        );
+        var renderPresetsConverter = new ValueConverter<RenderPresets, string>(
+            v => JsonSerializer.Serialize(v, jsonConfig),
+            v => JsonSerializer.Deserialize<RenderPresets>(v)!);
+        modelBuilder.Entity<OsuUser>()
+            .Property(e => e.RenderPresets)
+            .HasConversion(renderPresetsConverter, renderPresetsComparer)
+            .HasColumnType("jsonb");
+
+        // Convert uploaded skins. Not text[]: EF compares a seeded list by reference, so every new migration would
+        // empty the first admin's list.
+        var uploadedSkinsComparer = new ValueComparer<List<string>>(
+            (l, r) => JsonSerializer.Serialize(l) == JsonSerializer.Serialize(r),
+            v => JsonSerializer.Serialize(v).GetHashCode(),
+            v => v.ToList()
+        );
+        var uploadedSkinsConverter = new ValueConverter<List<string>, string>(
+            v => JsonSerializer.Serialize(v, jsonConfig),
+            v => JsonSerializer.Deserialize<List<string>>(v)!);
+        modelBuilder.Entity<OsuUser>()
+            .Property(e => e.UploadedSkins)
+            .HasConversion(uploadedSkinsConverter, uploadedSkinsComparer)
+            .HasColumnType("jsonb");
+
         modelBuilder.Entity<DailyStatistics>()
             .Property(e => e.DayOfStatistic)
             .HasColumnType("timestamp without time zone");

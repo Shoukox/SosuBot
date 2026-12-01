@@ -26,6 +26,10 @@ public static class UserBestPages
         return text;
     }
 
+    /// <summary>The scores of a page with their places among the player's best.</summary>
+    public static Func<Score, int, (Score Score, int Number)> Numbered(int page) =>
+        (score, index) => (score, page * PageSize + index + 1);
+
     /// <summary>«◀️ page ▶️». The number of pages is not known up front: turning past the last one does nothing.</summary>
     public static InlineKeyboardMarkup Keyboard(int page, long playerId, Playmode mode, string playerName)
     {

@@ -38,7 +38,7 @@ jobs:
           exit 1
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
 
@@ -68,12 +68,12 @@ jobs:
             SosuBot.PerformanceCalculator/Calculators/Rosu/runtimes/linux-x64/native/librosu_pp_native.so
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
 
       - name: Cache NuGet packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj') }}
@@ -112,7 +112,8 @@ jobs:
             --no-restore \
             --output PublishSmoke \
             /p:UseAppHost=false
-          test -f PublishSmoke/runtimes/linux-x64/native/librosu_pp_native.so
+          # A project reference keeps the library's path from SosuBot.PerformanceCalculator; RosuNative looks there.
+          test -f PublishSmoke/Calculators/Rosu/runtimes/linux-x64/native/librosu_pp_native.so
 
       - name: Upload test results
         if: always()

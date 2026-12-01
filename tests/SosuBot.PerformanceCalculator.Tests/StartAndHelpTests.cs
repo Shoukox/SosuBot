@@ -22,9 +22,10 @@ public sealed class StartAndHelpTests
     private const long BotId = 42;
 
     // Registered but kept out of /help on purpose (see AGENTS.md): admin tools, commands Telegram broke and
-    // /videopreview, which the owner keeps out of the menu.
+    // the ones the owner keeps out of the menu (/videopreview, the picture commands /userp and /scorep, /ll).
     private static readonly string[] HiddenCommands =
-        ["/c", "/db", "/del", "/msg", "/userw", "/lw", "/postvideo", "/ai", "/videopreview", "/getskin"];
+        ["/c", "/db", "/del", "/msg", "/userw", "/lw", "/postvideo", "/ai", "/videopreview", "/getskin",
+         "/userp", "/ll", "/scorep"];
 
     public static TheoryData<string> Languages => new() { nameof(Russian), nameof(English), nameof(Deutsch) };
 

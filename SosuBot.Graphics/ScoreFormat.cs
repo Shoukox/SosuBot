@@ -35,6 +35,12 @@ public static class ScoreFormat
     public static string Pp(double? pp) =>
         pp is { } value && double.IsFinite(value) ? Number(value, "0.00") : Missing;
 
+    /// <summary>The pp of a play rounded to a whole number, as the website lists best scores: «540», «1,204».</summary>
+    public static string WholePp(double? pp) =>
+        pp is { } value && double.IsFinite(value)
+            ? Number(Math.Round(value, MidpointRounding.AwayFromZero), "N0")
+            : Missing;
+
     /// <summary>
     /// The rank a score is shown with: the API's rank (XH, X, SH, S, A … D), or F when the play failed. osu! keeps the
     /// rank the play would have had at the point of failing, but players see F.

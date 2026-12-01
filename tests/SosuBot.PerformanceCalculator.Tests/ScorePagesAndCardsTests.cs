@@ -94,7 +94,7 @@ public sealed class ScorePagesAndCardsTests
 
         Assert.Contains("<b>a&lt;b</b>", caption);
         Assert.Contains("<a href=\"https://osu.ppy.sh/b/1500550\">Song [Insane]</a>", caption);
-        Assert.Contains("📅 5 minutes ago · ", caption);
+        Assert.Contains("📅 5 minutes ago | ", caption);
         Assert.Contains("/scores/42", caption);
     }
 
@@ -127,11 +127,8 @@ public sealed class ScorePagesAndCardsTests
         using Image<Rgba32> image = Image.Load<Rgba32>(png);
 
         Assert.Equal(BeatmapCardGenerator.Width, image.Width);
-        Assert.Equal(BeatmapCardGenerator.HeightFor(2), image.Height);
+        Assert.Equal(BeatmapCardGenerator.Height, image.Height);
     }
-
-    [Fact]
-    public void ALastAnswerSendsAtMostFiveCards() => Assert.Equal(5, SosuBot.TelegramHandlers.Commands.OsuLastCommand.MaxScoreCards);
 
     private static int CountOf(string part, string text) =>
         (text.Length - text.Replace(part, "").Length) / part.Length;

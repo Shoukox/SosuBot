@@ -62,7 +62,7 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
    (`BotCommands`) не описана в `/help` или туда попала скрытая.
 7. Описать команду в `SosuBot/ai-bot-commands.txt`: это справочник, который ИИ-персона Соня читает через
    инструмент `get_bot_help`. Тест `AiToolsTests` падает, если публичная команда там не описана. Скрытые и
-   админские команды перечислены в тесте и в справочник не попадают.
+   админские команды перечислены в тесте и в справочник не попадают. Исключение — `/c`: её владелец описал там сам.
 
 ### `/start`, `/help` и стиль ответов
 
@@ -77,14 +77,24 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
   сообщением.
 - Где чат выбрал картинки, `UpdateHandler` подменяет команду картиночной (`UpdateHandler.PictureCommands`,
   `RegisterPictureVariant`): `/user` отвечает как `/userp`, `/score` как `/scorep`, `/last`, `/ll` и `/lastpassed`
-  присылают карточки скоров (`OsuLastPictureCommand`, не больше `OsuLastCommand.MaxScoreCards`). `TextHandler` так же
+  присылают карточку скора, а несколько скоров — одной картинкой-списком (`OsuLastPictureCommand`, не больше
+  `OsuLastPictureCommand.MaxListedScores`). `TextHandler` так же
   отвечает на ссылки (`ReplyStyleOfAsync`): карта — `BeatmapCardGenerator` (шапка общая с карточкой реплея), скор —
   карточка `/scorep`, профиль — картинка `/userp` с кнопками режимов. Подпись карточки скора одна: `ScoreCardService.Caption`.
+- Картинки-списки `/userbest`, `/lb` и `/last N` рисуют `ScoreListCardService` и `ScoreListCardGenerator` по образцу
+  Best Performance сайта: размер один (1920x1080, как у карточки скора), строки делят его между собой; цвета и сетка из osu-web, pp целые (`ScoreFormat.WholePp`), время в единицах сайта
+  (`LocalizationMessageHelper.WebsiteTimeAgo`), цвета и значки модов из самого osu! (`ModBadges`). У `/last N` за
+  каждой строкой затемнённая обложка карты. Подпись под списком — `ScoreListCardService.Caption`. Кнопки `/userbest` те
+  же, что у текста: `OsuUserBestCallback` рисует картинку, если сообщение под кнопкой — фото.
+- Картинка каждой команды всегда одного размера: он задан константами генератора и не зависит от фона карты или числа
+  скоров. Фон другой формы обрезается.
+- Картиночный вариант переопределяет отправку команды (`SendAsync`, `SendPictureAsync`). Не передавай рисующий сервис
+  необязательным параметром конструктора: `ActivatorUtilities` подставит его и в текстовую команду.
 - Текстовый `/score` разбит на страницы по 5 скоров (`ScorePages`, кнопки `OsuScoreCallback`). Кнопка несёт карту, игрока,
   режим и ник и получает страницу заново из osu! API.
 - `/help` — короткое сообщение с кнопками разделов (`HelpMenu`, `HelpCallback`). Тексты разделов лежат в
-  `ILocalization.help_categories`, ключи разделов одинаковы во всех языках. `/videopreview` работает, но по решению
-  владельца в `/help` не показывается.
+  `ILocalization.help_categories`, ключи разделов одинаковы во всех языках. `/videopreview`, `/userp`, `/ll` и `/scorep`
+  работают, но по решению владельца в `/help` и меню Telegram не показываются.
 
 ### ИИ-персона (Соня)
 
@@ -114,6 +124,8 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
   у ссылок-слов (`<a href>` в выводе команд) адрес дописывается после слова, иначе он теряется.
 - Сленг, термины и паттерны osu! для Сони лежат в промпте (раздел «Сленг и термины osu!»). Там же правило
   спряжения: «фкшнуть/фкшнул», не «фкнуть».
+- Соня откликается только на команды (`/ai`, `/c ai`) и на упоминание бота через `@username` (`AiTriggers`), в личке
+  тоже. Имя в тексте и ответ на сообщение бота её не зовут.
 - Кто может говорить с Соней, решает только `AiChatResponder.MayTalkAsync` (создатель или админ), проверка внутри
   `RespondAsync`. Он возвращает `AiResponseOutcome.Denied`, а что ответить, решает вызывающий: `/ai` пишет
   «в разработке», `TextHandler` молча обрабатывает сообщение дальше.
@@ -144,7 +156,18 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 - `/userw` и `/lw` зарегистрированы, но **намеренно скрыты** из `/help`, меню `BotCommands` и README: с 13.11.2026
   Telegram запретил обычным ботам `sendWidget` (`INPUT_MEDIA_WIDGET_NOT_ALLOWED`, tdlib/telegram-bot-api#947).
   Не возвращай их туда без решения владельца.
-- Админские команды (`/c`, `/msg`) не отвечают тем, у кого нет доступа, чтобы не выдавать своё существование.
+- Админские команды (`/c`, `/msg`, `/postvideo`) не отвечают тем, у кого нет доступа, чтобы не выдавать своё существование.
+
+### Рендер реплеев
+
+- Лимиты рендера задаёт только `Services/RenderLimits`: сколько из 10 рендеров в час он тратит, допустимая длина и
+  время ожидания. Рендер выше 720p тяжёлый: считается за два, длина вдвое меньше. Время ожидания не должно быть больше таймаута
+  процесса в ClientRenderer (2000 с). Сколько тратит вызов, команда говорит в `GetRateLimitCostAsync`.
+- `/postvideo` — скрытая команда админов без лимита частоты: рендерит 2560x1440, длина как у обычного рендера.
+- `OsuUser.RenderSettings` — всегда настройки активного пресета. `RenderPresets` хранит только остальные, переключает
+  `OsuUser.SwitchRenderPreset`.
+- Список скинов строит `Services/RenderSkinList`: выбранный, свои (`OsuUser.UploadedSkins`, их пишет `/setskin`),
+  `default`, остальные по имени. Имя скина — `default` или с `.osk` на конце, `default.osk` сервер не знает.
 
 ### Поиск игрока (`PlayerLookup`)
 
@@ -274,7 +297,7 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 
 На хостинге всё работает через `docker compose` (`compose.yaml`): bot, observer, `database-migrator`, PostgreSQL 17,
 Redis 7.4, Prometheus и Grafana. Бот ходит в Telegram через собственный Bot API server (`BotConfiguration:ApiServerUrl`,
-см. `SosuBot/tg-server.txt`). Образ бота собирает Rust-стейдж (`rust:1.94.0-bookworm`) для rosu-pp. Порядок выпуска
+см. `SosuBot/tg-server.txt`). Образ бота собирает Rust-стейдж (`rust:1.94.0-bookworm`, версия совпадает с `rust-toolchain.toml` обёртки и CI) для rosu-pp. Порядок выпуска
 релиза описан в разделе README про production releases.
 
 ## Известные подводные камни
@@ -286,7 +309,8 @@ Redis 7.4, Prometheus и Grafana. Бот ходит в Telegram через со�
   `.gitignore` и `.csproj` должны писать путь именно так. Держи `core.ignorecase=false` в обоих репозиториях: при
   `true` на Linux git молча связывает `native/` с `Native/`, и в коммит попадает не тот путь.
 - **ImageSharp 3.2.0 / Drawing 2.2.0 требуют лицензию Six Labors.** Без ключа Release-сборка `SosuBot.Graphics`
-  (единственного проекта с прямой ссылкой на эти пакеты) падает на таргете `SixLabors_ValidateLicense`. Ключ не
+  и `SosuBot.PerformanceCalculator` (проектов с прямой ссылкой на ImageSharp; калькулятор ссылается на неё, чтобы
+  перекрыть уязвимую транзитивную 3.1.x из `ppy.osu.Game`) падает на таргете `SixLabors_ValidateLicense`. Ключ не
   коммитится: `Directory.Build.props` берёт его из `$(SixLaborsLicenseKey)` (свойство или переменная окружения) или
   из `.secrets/sixlabors.lic`. Docker-сборка бота монтирует файл как BuildKit secret `sixlabors_license` (Compose:
   `build.secrets`, CI: секрет репозитория `SIXLABORS_LICENSE_KEY`). Остаёмся на линейке 3.x, потому что `ppy.osu.Game`

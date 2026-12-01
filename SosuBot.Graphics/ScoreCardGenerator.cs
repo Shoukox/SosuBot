@@ -14,16 +14,12 @@ using static SosuBot.Graphics.ScoreFormat;
 namespace SosuBot.Graphics;
 
 /// <summary>
-/// Draws the /scorep picture: the beatmap's background at its own size with nothing but the score's statistics over
-/// its lower part.
+/// Draws the /scorep picture: the beatmap's background with nothing but the score's statistics over its lower part.
+/// The picture is always the same size; a background of another shape is cropped to it.
 /// </summary>
 public sealed class ScoreCardGenerator
 {
-    /// <summary>The size of the picture when the beatmap has no readable background.</summary>
-    public const int FallbackWidth = 1920, FallbackHeight = 1080;
-
-    /// <summary>Larger backgrounds are scaled down: Telegram shows photos at 1280 pixels at most anyway.</summary>
-    public const int MaximumSide = 2560;
+    public const int Width = 1920, Height = 1080;
 
     // The block of statistics in the units of ScoreStatsPainter.
     private const float BlockHeight = 408;
@@ -62,22 +58,19 @@ public sealed class ScoreCardGenerator
         Image<Rgba32>? background = TryLoad(bytes);
         if (background is null)
         {
-            var gradient = new Image<Rgba32>(FallbackWidth, FallbackHeight);
+            var gradient = new Image<Rgba32>(Width, Height);
             gradient.Mutate(context => context.Fill(new LinearGradientBrush(new PointF(0, 0),
-                new PointF(FallbackWidth, FallbackHeight), GradientRepetitionMode.None,
+                new PointF(Width, Height), GradientRepetitionMode.None,
                 new ColorStop(0, Color.ParseHex("2B4552")), new ColorStop(1, Color.ParseHex("121C22")))));
             return gradient;
         }
 
-        if (Math.Max(background.Width, background.Height) > MaximumSide)
+        background.Mutate(context => context.Resize(new ResizeOptions
         {
-            background.Mutate(context => context.Resize(new ResizeOptions
-            {
-                Size = new Size(MaximumSide, MaximumSide),
-                Mode = ResizeMode.Max
-            }));
-        }
-
+            Size = new Size(Width, Height),
+            Mode = ResizeMode.Crop,
+            Position = AnchorPositionMode.Center
+        }));
         return background;
     }
 

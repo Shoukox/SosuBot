@@ -151,6 +151,18 @@ public sealed class CommandPipelineTests
     }
 
     [Fact]
+    public async Task ACommandSpendsAsManyUsesAsItCosts()
+    {
+        var pipeline = new CommandPipeline(new InMemoryCommandRateLimits { Allowed = 4 });
+        var command = new CountingCommand(RateLimiterFactory.RateLimitPolicy.RenderCommand, cost: 2);
+
+        for (int i = 0; i < 3; i++)
+            await RunAsync(pipeline, command);
+
+        Assert.Equal(2, command.Runs);
+    }
+
+    [Fact]
     public async Task RenderLimitsHaveTheirOwnText()
     {
         var pipeline = new CommandPipeline(new InMemoryCommandRateLimits { Allowed = 0 });
@@ -188,11 +200,14 @@ public sealed class CommandPipelineTests
         return reply;
     }
 
-    private sealed class CountingCommand(RateLimiterFactory.RateLimitPolicy? rateLimit) : CommandBase<Message>
+    private sealed class CountingCommand(RateLimiterFactory.RateLimitPolicy? rateLimit, int cost = 1)
+        : CommandBase<Message>
     {
         public int Runs { get; private set; }
 
         public override RateLimiterFactory.RateLimitPolicy? RateLimit => rateLimit;
+
+        public override Task<int> GetRateLimitCostAsync() => Task.FromResult(cost);
 
         public override async Task ExecuteAsync()
         {

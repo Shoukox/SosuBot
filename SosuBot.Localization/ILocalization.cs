@@ -44,6 +44,12 @@ public interface ILocalization
     public string command_userPicture_usage { get; }
     public string command_userId_usage { get; }
     public string command_userbest_usage { get; }
+    // The pictures of /userbest (worded as on the website), /lastbest and /last with several scores.
+    public string userbest_title { get; }
+    public string lastBest_title { get; }
+    public string last_title { get; }
+    public string userbest_artist { get; }
+    public string userbest_weighted { get; }
     public string command_compare_usage { get; }
     public string command_score_usage { get; }
     public string command_scorePicture_usage { get; }
@@ -125,6 +131,7 @@ public interface ILocalization
     public string render_settings_privateOnly { get; }
     public string render_settings_useScrollSpeed { get; }
     public string render_settings_useCursorChange { get; }
+    public string render_settings_motionBlurOnlyDanser { get; }
     public string render_settings_invalidScrollSpeed { get; }
     public string render_settings_invalidCursorSize { get; }
     public string render_settings_scrollSpeedUpdated { get; }
@@ -177,7 +184,6 @@ public interface ILocalization
     public string topicBot_noBlockedTopics { get; }
     public string topicBot_blockedTopics { get; }
 
-    public string beatmapLeaderboard_adminOnly { get; }
     public string beatmapLeaderboard_lastBeatmapNotFound { get; }
     public string beatmapLeaderboard_failedBeatmapInfo { get; }
     public string beatmapLeaderboard_progress { get; }
@@ -244,8 +250,12 @@ public interface ILocalization
     public string render_menu_combo { get; }
     public string render_menu_leaderboard { get; }
     public string render_menu_strainGraph { get; }
+    public string render_menu_beatmapColors { get; }
+    public string render_menu_beatmapHitsounds { get; }
     public string render_menu_useExperimentalRenderer { get; }
     public string render_menu_resetSettings { get; }
+    public string render_menu_resolution { get; }
+    public string render_menu_preset { get; }
     public string render_menu_scrollSpeed { get; }
     public string render_menu_scrollDirection { get; }
     public string render_menu_cursorSize { get; }

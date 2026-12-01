@@ -49,7 +49,7 @@ public sealed class ScoreCardService(
         BeatmapsetExtended? beatmapset, ScoreHelper scoreHelper, string? when = null) =>
         $"🎮 {UserHelper.GetUserProfileUrlWrappedInUsernameString(playerId, $"<b>{playerName.EncodeHtml()}</b>")}\n" +
         $"🗺 <a href=\"{beatmap.Url}\">{beatmapset?.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a>\n" +
-        $"📅 {when ?? $"{score.EndedAt:dd.MM.yyyy HH:mm}"} · {ScoreText.Link(score.Id!.Value, "link")}";
+        $"📅 {when ?? $"{score.EndedAt:dd.MM.yyyy HH:mm}"} | {ScoreText.Link(score.Id!.Value, "link")}";
 
     /// <summary>The full-size background of the beatmapset, or its wide cover if that one is not available.</summary>
     private async Task<byte[]?> DownloadBackgroundAsync(int? beatmapsetId, CancellationToken cancellationToken)

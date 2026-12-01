@@ -20,7 +20,7 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BotContext database, PlayerLookup playerLookup) : CommandBase<Message>
+public class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BotContext database, PlayerLookup playerLookup) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/userbest", "/best"];
     public static readonly string Description = "[user] [mode] лучшие игры игрока";
@@ -67,9 +67,14 @@ public sealed class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHe
             return;
         }
 
-        await Context.Reply.SendAsync(
-            UserBestPages.Text(language, osuUserIdForUserbest, osuUsernameForUserbest, lookup.Mode, bestScores, 0),
-            replyMarkup: UserBestPages.Keyboard(0, osuUserIdForUserbest, lookup.Mode, osuUsernameForUserbest));
+        await SendAsync(language, player, lookup.Mode, bestScores,
+            UserBestPages.Keyboard(0, osuUserIdForUserbest, lookup.Mode, osuUsernameForUserbest));
     }
+
+    /// <summary>Answers with the first page of the player's best scores.</summary>
+    protected virtual Task SendAsync(ILocalization language, UserExtend player, Playmode mode, Score[] scores,
+        InlineKeyboardMarkup keyboard) =>
+        Context.Reply.SendAsync(
+            UserBestPages.Text(language, player.Id!.Value, player.Username!, mode, scores, 0), replyMarkup: keyboard);
 }
 

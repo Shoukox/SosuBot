@@ -135,8 +135,8 @@ public static class UserProfileWidget
 
     /// <summary>Plain-text summary used as the caption and by clients without widget support.</summary>
     public static string BuildCaption(UserExtend user, Playmode playmode, ScoreHelper scoreHelper) =>
-        $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(user.Id!.Value, user.Username!)} · " +
-        $"{playmode.ToGamemode()} · #{UserHelper.GetUserRankText(user.Statistics?.GlobalRank)} · " +
+        $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(user.Id!.Value, user.Username!)} | " +
+        $"{playmode.ToGamemode()} | #{UserHelper.GetUserRankText(user.Statistics?.GlobalRank)} | " +
         $"{scoreHelper.GetFormattedNumConsideringNull(user.Statistics?.Pp, format: "N0")}pp";
 
     // Order must match the destructuring in user-profile.html.

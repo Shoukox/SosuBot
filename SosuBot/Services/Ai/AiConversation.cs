@@ -145,7 +145,7 @@ public static class AiConversation
             text.Append(" [osu: ").Append(osu.Username).Append(']');
         int minutes = (int)(now - message.SentAtUtc).TotalMinutes;
         if (minutes >= 2)
-            text.Append(" · ").Append(minutes < 120 ? $"{minutes} мин назад" : $"{minutes / 60} ч назад");
+            text.Append(" | ").Append(minutes < 120 ? $"{minutes} мин назад" : $"{minutes / 60} ч назад");
         text.Append(": ").Append(message.Text);
         if (message.ReplyToAuthorName is { } replyAuthor)
             text.Append(" (в ответ ").Append(replyAuthor)

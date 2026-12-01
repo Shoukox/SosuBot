@@ -27,7 +27,7 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, ILogger<OsuLastCommand> logger, PlayEvaluator playEvaluator, BeatmapLookup beatmapLookup, PlayerLookup playerLookup, bool onlyPassed = false, bool sendCover = false, bool richMessage = false, ScoreCardService? scoreCards = null) : CommandBase<Message>
+public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, ILogger<OsuLastCommand> logger, PlayEvaluator playEvaluator, BeatmapLookup beatmapLookup, PlayerLookup playerLookup, bool onlyPassed = false, bool sendCover = false, bool richMessage = false) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/ll"];
     public static readonly string Description = "[osuname] [count] последние сыгранные игры";
@@ -70,6 +70,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
         if (richMessage)
             limit = Math.Min(limit, RichLastScores.MaxScores);
+        limit = Math.Min(limit, MaxScores);
 
         _logger.LogInformation("[/last] Get user from osu!api");
         PlayerLookupResult lookup = await playerLookup.FindAsync(
@@ -102,11 +103,8 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
             .Select(async score => await _cachingHelper.GetOrCacheBeatmap(score.Beatmap!.Id!.Value, _osuApiV2))
             .Select(t => t.Result).ToArray()!;
 
-        if (scoreCards is not null)
-        {
-            await SendScoreCardsAsync(scoreCards, language, player, lastScores, beatmaps);
+        if (await SendPictureAsync(language, player, lookup.Mode, lastScores, beatmaps))
             return;
-        }
 
         var textToSend =
             $"<b>{UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, osuUsernameForLastScores)}</b> (<i>{lookup.Mode.ToGamemode()}</i>)\n\n";
@@ -123,8 +121,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
             OsuApi.BanchoV2.Models.Mod[] mods = score!.Mods ?? [];
 
             if (i == 0)
-                await beatmapLookup
-                    .RememberAsync(Context.Update.Chat.Id, beatmap.Id!.Value, Context.CancellationToken);
+                await RememberAsync(beatmap);
 
             var passed = score.Passed!.Value;
 
@@ -269,36 +266,16 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         }
     }
 
-    /// <summary>The most score cards one /last sends; a longer list would flood the chat with pictures.</summary>
-    public const int MaxScoreCards = 5;
+    /// <summary>The chat's last beatmap is the one of the newest score.</summary>
+    protected Task RememberAsync(BeatmapExtended beatmap) =>
+        beatmapLookup.RememberAsync(Context.Update.Chat.Id, beatmap.Id!.Value, Context.CancellationToken);
 
-    /// <summary>
-    ///     The picture variant (a chat that chose pictures in /start): a score card like /scorep for each score, the
-    ///     first in place of «подождите…», the rest as replies to the command.
-    /// </summary>
-    private async Task SendScoreCardsAsync(ScoreCardService scoreCards, ILocalization language, UserExtend player,
-        Score[] lastScores, BeatmapExtended[] beatmaps)
-    {
-        await beatmapLookup.RememberAsync(Context.Update.Chat.Id, beatmaps[0].Id!.Value, Context.CancellationToken);
-        for (var i = 0; i < Math.Min(lastScores.Length, MaxScoreCards); i++)
-        {
-            Score score = await _cachingHelper.GetOrCacheScore(lastScores[i].Id!.Value, _osuApiV2) ?? lastScores[i];
-            BeatmapExtended beatmap = beatmaps[i];
-            Playmode playmode = Modes.FromId(score.RulesetId) ?? Modes.FromId(lastScores[i].RulesetId) ?? Modes.FromId(beatmap.ModeInt) ?? Playmode.Osu;
-            BeatmapsetExtended? beatmapset =
-                await _cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId!.Value, _osuApiV2);
+    /// <summary>The most scores the answer shows.</summary>
+    protected virtual int MaxScores => int.MaxValue;
 
-            await using MemoryStream picture = await scoreCards.GenerateAsync(score, beatmap, playmode,
-                Context.CancellationToken);
-            string caption = ScoreCardService.Caption(player.Id!.Value, player.Username!, score, beatmap, beatmapset,
-                _scoreHelper, LocalizationMessageHelper.LastScoreEndedAgo(language, score.EndedAt!.Value));
-            var file = new InputFileStream(picture, "score.jpg");
-            if (i == 0)
-                await Context.Reply.SendPhotoAsync(file, caption);
-            else
-                await Context.Update.ReplyPhotoAsync(Context.BotClient, file, caption);
-        }
-    }
+    /// <summary>Answers with a picture instead of the text; <c>false</c> when this command answers with text.</summary>
+    protected virtual Task<bool> SendPictureAsync(ILocalization language, UserExtend player, Playmode mode,
+        Score[] scores, BeatmapExtended[] beatmaps) => Task.FromResult(false);
 
     /// <summary>
     ///     Turns the wait message into the rich message; if Telegram (or an outdated local Bot API server) refuses

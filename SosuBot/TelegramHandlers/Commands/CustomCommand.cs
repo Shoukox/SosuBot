@@ -156,7 +156,10 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         bool senderIsAdmin = osuUserInDatabase?.IsAdmin == true;
         bool senderIsCreator = ChatModerationService.IsCreator(senderId);
         if (!senderIsAdmin && !senderIsCreator)
+        {
+            await Context.Reply.SendAsync(Context.GetLocalization().admin_accessDenied);
             return;
+        }
 
         var parameters = Context.Update.Text!.GetCommandParameters()!;
         if (parameters.Length == 0)

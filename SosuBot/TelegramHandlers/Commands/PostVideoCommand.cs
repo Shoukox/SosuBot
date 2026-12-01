@@ -6,7 +6,6 @@ using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Localization;
 using SosuBot.Services;
-using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
 using Telegram.Bot.Types;
 using static SosuBot.Services.ReplayRenderService;
@@ -20,7 +19,6 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
 
     public static readonly string[] Commands = ["/postvideo"];
     public static readonly string Description = "подготовить видео для публикации по score";
-    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.RenderCommand;
     private readonly ReplayRenderPreparationService _preparationService = preparationService;
     private readonly ReplayRenderWorkflowService _workflowService = workflowService;
     private readonly ReplayRenderPresentationService _presentationService = presentationService;
@@ -33,11 +31,8 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
         ILocalization language = Context.GetLocalization();
 
         OsuUser? osuUser = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
-        if (osuUser is null)
-        {
-            await Context.Reply.SendAsync(language.error_userNotSetHimself);
+        if (osuUser is not { IsAdmin: true })
             return;
-        }
 
         if (!ReplayRenderPreparationService.TryParseScoreLink(
                 Context.Update,

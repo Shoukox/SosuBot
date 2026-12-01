@@ -61,22 +61,19 @@ public sealed class Russian : ILocalization
         [
             new("/set ник", "Привязать свой ник osu! к боту. Тогда команды без ника будут показывать тебя.", "/set mrekk"),
             new("/mode режим", "Режим игры по умолчанию для твоих команд: osu, taiko, catch или mania.", "/mode mania"),
-            new("/user [ник] [mode=режим], /u", "Краткий профиль игрока: pp, ранги, точность, плейкаунт. Если в /start выбраны картинки, отвечает как /userp.", "/user mrekk mode=mania"),
-            new("/userp [ник] [mode=режим]", "Профиль игрока картинкой, под ней кнопки для смены режима игры.", "/userp mrekk"),
+            new("/user [ник] [mode=режим], /u", "Краткий профиль игрока: pp, ранги, точность, плейкаунт.", "/user mrekk mode=mania"),
             new("/userid id, /ui", "Профиль игрока по его числовому id.", "/userid 7562902"),
-            new("/userbest [ник] [режим], /best", "Лучшие скоры игрока по pp.", "/userbest mrekk"),
+            new("/userbest [ник] [режим], /best", "Лучшие скоры игрока по pp, по 5 на страницу с кнопками. Если в /start выбраны картинки, отвечает картинкой, как профиль на сайте osu!.", "/userbest mrekk"),
             new("/osucard [ник] [режим]", "Карточка с навыками игрока: аим, скорость, точность и другие, по его лучшим скорам.", "/osucard mrekk"),
             new("/compare ник1 [ник2] [режим], /cmp", "Сравнить двух игроков. С одним ником бот сравнит тебя с ним.", "/compare mrekk whitecat"),
             new("/info, /update, /up", "Что бот знает о твоём аккаунте: сколько скоров отследил, последний скор и топ-скоры за месяц.")
         ]),
         new("scores", "🎯 Скоры",
         [
-            new("/last [ник] [количество], /l", "Последние сыгранные игры, включая фейлы, с pp. Если в /start выбраны картинки, присылает карточки скоров, не больше 5.", "/last mrekk 3"),
-            new("/ll [ник] [количество]", "То же, что /last, но с обложкой карты.", "/ll mrekk"),
+            new("/last [ник] [количество], /l", "Последние сыгранные игры, включая фейлы, с pp. Если в /start выбраны картинки, присылает карточку скора, а несколько скоров — одной картинкой, не больше 10.", "/last mrekk 3"),
             new("/lastpassed [ник] [количество], /lp", "Только последние пройденные игры.", "/lp mrekk 5"),
-            new("/lastbest [ник] [количество], /lb", "Самые свежие скоры из топа игрока.", "/lb mrekk"),
-            new("/score [ссылка на карту] [ник], /s", "Рекорды на карте, по 5 на страницу с кнопками. Ссылку можно не писать, а ответить командой на сообщение с картой. Если в /start выбраны картинки, отвечает как /scorep.", "/score https://osu.ppy.sh/b/1500550"),
-            new("/scorep [ссылка на карту]", "Лучший рекорд на карте картинкой поверх фона карты.", "/scorep https://osu.ppy.sh/b/1500550"),
+            new("/lastbest [ник] [количество], /lb", "Самые свежие скоры из топа игрока. Если в /start выбраны картинки, отвечает картинкой, как /userbest.", "/lb mrekk"),
+            new("/score [ссылка на карту] [ник], /s", "Рекорды на карте, по 5 на страницу с кнопками. Ссылку можно не писать, а ответить командой на сообщение с картой.", "/score https://osu.ppy.sh/b/1500550"),
             new(".osr файл", "Отправь реплей файлом, и бот ответит карточкой: карта, точность, комбо, pp, ранг и попадания.")
         ]),
         new("beatmaps", "🗺 Карты",
@@ -89,7 +86,7 @@ public sealed class Russian : ILocalization
         new("render", "🎬 Рендер",
         [
             new("/render [auto +моды]", "Видео из реплея: ответь на .osr файл, на ссылку на скор или на карту (тогда будет autoplay).", "/render auto +HDDT"),
-            new("/settings", "Настройки рендера кнопками: громкость, затемнение фона, скин и другое. Только в личке с ботом."),
+            new("/settings", "Настройки рендера кнопками: разрешение, громкость, затемнение фона, скин, три пресета и другое. Только в личке с ботом."),
             new("/setskin", "Загрузить свой скин: отправь .osk файл с подписью /setskin."),
             new("/cursor число", "Размер курсора в рендере, от 0.1 до 2.0.", "/cursor 1.3"),
             new("/scroll число", "Скорость прокрутки в mania, от 1 до 40.", "/scroll 25")
@@ -148,6 +145,11 @@ public sealed class Russian : ILocalization
     public string command_userPicture_usage => "Примеры:\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
     public string command_userId_usage => "Пример: <b>/userid 12345678</b>";
     public string command_userbest_usage => "Примеры:\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
+    public string userbest_title => "Лучшие скоры";
+    public string lastBest_title => "Свежие лучшие скоры";
+    public string last_title => "Последние игры";
+    public string userbest_artist => "от {}";
+    public string userbest_weighted => "засчитано {}%";
     public string command_compare_usage => "Примеры:\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
     public string command_score_usage => "Примеры:\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> ответом на сообщение со ссылкой на карту";
     public string command_scorePicture_usage => "Примеры:\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> ответом на сообщение со ссылкой на карту";
@@ -160,7 +162,7 @@ public sealed class Russian : ILocalization
     public string randomBeatmap_usage => "/rnd [osu/mania/taiko/catch]";
     public string osuCard_usage => "/osucard [nickname] [osu/mania/taiko/catch]\n" +
                                    "Режим также можно указать как <b>mode=mania</b>.";
-    public string osuCard_caption => "<b>{}</b> · <b>{}</b>\nРассчитано лучших скоров: <b>{}/{}</b>.";
+    public string osuCard_caption => "<b>{}</b> | <b>{}</b>\nРассчитано лучших скоров: <b>{}/{}</b>.";
     public string osuCard_calculationFailed =>
         $"{error_baseMessage}\nНе удалось рассчитать навыки по лучшим скорам игрока.";
     public string videoPreview_usage =>
@@ -256,6 +258,7 @@ public sealed class Russian : ILocalization
     public string render_settings_privateOnly => "Только в личке с ботом.";
     public string render_settings_useScrollSpeed => "Напиши боту /scroll твое_число. Например /scroll 25.0";
     public string render_settings_useCursorChange => "Напиши боту /cursor твое_число. Например /cursor 1.3";
+    public string render_settings_motionBlurOnlyDanser => "Motion Blur включён. Он применяется только в danser: Experimental Renderer эту настройку не использует.";
     public string render_settings_invalidScrollSpeed => "Это не похоже на правильный scroll speed. Диапазон: от 1.0 до 40.0";
     public string render_settings_invalidCursorSize => "Это не похоже на правильный размер курсора. Диапазон: от 0.1 до 2.0";
     public string render_settings_scrollSpeedUpdated => "Твой scroll speed был изменен на {}";
@@ -310,7 +313,6 @@ public sealed class Russian : ILocalization
     public string topicBot_noBlockedTopics => "Бот отвечает во всех темах этого чата.";
     public string topicBot_blockedTopics => "Бот отключен в темах с ID:";
 
-    public string beatmapLeaderboard_adminOnly => "Пшол вон!";
     public string beatmapLeaderboard_lastBeatmapNotFound => "Бот не смог найти последнюю карту в чате";
     public string beatmapLeaderboard_failedBeatmapInfo => "Не удалось получить информацию о карте.";
     public string beatmapLeaderboard_progress => "Найдено {} игроков в чате...\nПроверяем скоры каждого на карте.\n\nЭто займет примерно {}сек...";
@@ -324,7 +326,7 @@ public sealed class Russian : ILocalization
     public string score_noLeaderboardNoOnlineScores => "Если на карте нет лидерборда, то онлайн скоров на ней нет ни у кого.";
     public string score_replayAvailable => "Чтобы отрендерить этот скор, отправьте /render в ответ на это сообщение.";
 
-    public string replayRender_rateLimit => "Давай не так быстро! Разрешено максимум 10 запросов за 1 час.";
+    public string replayRender_rateLimit => "Давай не так быстро! Разрешено максимум 10 рендеров за 1 час, рендер в 1080p считается за два.";
     public string replayRender_serverDown => "Кажется, сервер сейчас не запущен. Попробуй в другой раз";
     public string replayRender_noRenderers => "Нету ни одного доступного рендерера для рендера реплеев. Попробуй в другой раз";
     public string replayRender_scoreNotFound => "<a href=\"{}\">Скор</a> не найден";
@@ -349,7 +351,7 @@ public sealed class Russian : ILocalization
     public string replayRender_skinDownload => "\n<a href=\"{}\">Скачать скин</a>";
     public string replayRender_defaultSkin => "\nИспользуется встроенный скин.";
     public string replayRender_cancelled => "Рендер был отменен.";
-    public string replayRender_beatmapLengthTooLong => "Карта в этом реплее длится слишком долго. Попробуй карту, которая длится менее 30 минут. Для экспериментального рендерера лимит установлен на 20 минутах.";
+    public string replayRender_beatmapLengthTooLong => "Карта в этом реплее длится слишком долго. Попробуй карту, которая длится менее 30 минут. Для экспериментального рендерера лимит — 20 минут. В 1080p лимиты вдвое меньше: 15 и 10 минут.";
 
     public string postVideo_usage => "Используй /postvideo со ссылкой на скор osu! или ответь этой командой на сообщение со ссылкой на скор.";
 
@@ -377,8 +379,12 @@ public sealed class Russian : ILocalization
     public string render_menu_combo => "Combo";
     public string render_menu_leaderboard => "Leaderboard";
     public string render_menu_strainGraph => "Strain Graph";
+    public string render_menu_beatmapColors => "Beatmap Colours";
+    public string render_menu_beatmapHitsounds => "Beatmap Hitsounds";
     public string render_menu_useExperimentalRenderer => "Use Experimental Renderer";
     public string render_menu_resetSettings => "Сбросить настройки";
+    public string render_menu_resolution => "Разрешение";
+    public string render_menu_preset => "Пресет";
     public string render_menu_scrollSpeed => "Scroll Speed";
     public string render_menu_scrollDirection => "Scroll Direction";
     public string render_menu_cursorSize => "Cursor Size";

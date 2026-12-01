@@ -32,5 +32,28 @@ public record OsuUser
     public long? ManiaPlayTimeValue { get; set; }
 
     public bool IsAdmin { get; set; }
+
+    /// <summary>The settings of the active preset of <see cref="RenderPresets" />.</summary>
     public RenderSettings RenderSettings { get; set; } = new();
+    public RenderPresets RenderPresets { get; set; } = new();
+
+    /// <summary>The skins the user uploaded with /setskin ("name.osk"), the newest first.</summary>
+    public List<string> UploadedSkins { get; set; } = [];
+
+    /// <summary>Puts the current settings away and makes the settings of <paramref name="preset" /> current.</summary>
+    public void SwitchRenderPreset(int preset)
+    {
+        if (preset is < 1 or > RenderPresets.Count || preset == RenderPresets.Active)
+            return;
+
+        RenderPresets.Inactive[RenderPresets.Active] = RenderSettings;
+        RenderSettings = RenderPresets.Inactive.Remove(preset, out RenderSettings? saved) ? saved : new RenderSettings();
+        RenderPresets.Active = preset;
+    }
+
+    public void RememberUploadedSkin(string skinName)
+    {
+        UploadedSkins.Remove(skinName);
+        UploadedSkins.Insert(0, skinName);
+    }
 }
