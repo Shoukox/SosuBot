@@ -8,53 +8,114 @@ public sealed class Russian : ILocalization
     public string settings_language_en => "English";
     public string settings_language_de => "Deutsch";
 
-    public string command_start =>
-        $"Бот-помощник для игроков osu!\n" +
-        $"/help - для получения списка всех комманд.\n\n" +
-        $"Для смены языка бота используй /botlang\n\n" +
-        $"Если вы найдете какие-либо проблемы или предложения по расширению функционала бота, пишите моему создателю - @Shoukkoo";
+    public string start_welcome =>
+        "Привет! Я бот-помощник для игроков osu! 👋\n" +
+        "\n" +
+        "Что я умею:\n" +
+        "👤 показывать профили игроков, их лучшие и последние скоры\n" +
+        "🎯 считать pp на любой карте, в том числе за FC и SS\n" +
+        "🗺 рассказывать о карте по ссылке и о реплее по .osr файлу\n" +
+        "🎬 рендерить реплеи в видео\n" +
+        "💬 вести топ игроков чата и присылать новые топ-скоры\n" +
+        "\n" +
+        "Перед тем как начать, ответь на пару вопросов, чтобы я работал так, как тебе удобно.\n" +
+        "\n" +
+        "Нашёл ошибку или есть идея? Пиши моему создателю — @Shoukkoo";
+
+    public string start_continue => "Продолжить ▶️";
+
+    public string start_replyStyleQuestion =>
+        "<b>Вопрос 1 из 2.</b> Как мне отвечать на /user и /score: текстом или картинкой?\n" +
+        "\n" +
+        "Слева — пример текстового ответа, справа — ответ картинкой. Поменять можно в любой момент, снова вызвав /start.";
+
+    public string start_replyStyle_text => "📝 Текстом";
+    public string start_replyStyle_pictures => "🖼 Картинками";
+    public string start_example_text => "Текстом";
+    public string start_example_pictures => "Картинкой";
+    public string start_replyStyleChosen_text => "✅ Готово: /user и /score будут отвечать <b>текстом</b>.";
+    public string start_replyStyleChosen_pictures => "✅ Готово: /user и /score будут отвечать <b>картинками</b>.";
+
+    public string start_nicknameQuestion =>
+        "Вопрос 2 из 2. Какой у тебя ник в osu!? Ответь на это сообщение своим ником, и я его запомню. " +
+        "Не хочешь — просто пропусти, привязать ник можно позже командой /set.";
+
+    public string start_nicknamePlaceholder => "Ник в osu!";
+    public string start_alreadyLinked => "Твой ник уже привязан: <b>{}</b>. Поменять его можно командой /set.";
+    public string start_done => "Всё готово! 🎉 Список команд с примерами — в /help.";
+
+    public string help_intro =>
+        "<b>Команды бота</b>\n" +
+        "\n" +
+        "Выбери раздел кнопкой ниже: там описание команд и примеры.\n" +
+        "\n" +
+        "Если ник не указан, бот берёт твой ник из /set. Вместо ника можно упомянуть человека или ответить командой " +
+        "на его сообщение. Пробелы в нике заменяй на «_»: Blue_Archive.";
+
+    public string help_back => "⬅️ Назад";
+    public string help_example => "Пример";
+
+    public IReadOnlyList<HelpCategory> help_categories { get; } =
+    [
+        new("profile", "👤 Профиль",
+        [
+            new("/set ник", "Привязать свой ник osu! к боту. Тогда команды без ника будут показывать тебя.", "/set mrekk"),
+            new("/mode режим", "Режим игры по умолчанию для твоих команд: osu, taiko, catch или mania.", "/mode mania"),
+            new("/user [ник] [mode=режим], /u", "Краткий профиль игрока: pp, ранги, точность, плейкаунт. Если в /start выбраны картинки, отвечает как /userp.", "/user mrekk mode=mania"),
+            new("/userp [ник] [mode=режим]", "Профиль игрока картинкой, под ней кнопки для смены режима игры.", "/userp mrekk"),
+            new("/userid id, /ui", "Профиль игрока по его числовому id.", "/userid 7562902"),
+            new("/userbest [ник] [режим], /best", "Лучшие скоры игрока по pp.", "/userbest mrekk"),
+            new("/osucard [ник] [режим]", "Карточка с навыками игрока: аим, скорость, точность и другие, по его лучшим скорам.", "/osucard mrekk"),
+            new("/compare ник1 [ник2] [режим], /cmp", "Сравнить двух игроков. С одним ником бот сравнит тебя с ним.", "/compare mrekk whitecat"),
+            new("/info, /update, /up", "Что бот знает о твоём аккаунте: сколько скоров отследил, последний скор и топ-скоры за месяц.")
+        ]),
+        new("scores", "🎯 Скоры",
+        [
+            new("/last [ник] [количество], /l", "Последние сыгранные игры, включая фейлы, с pp. Если в /start выбраны картинки, присылает карточки скоров, не больше 5.", "/last mrekk 3"),
+            new("/ll [ник] [количество]", "То же, что /last, но с обложкой карты.", "/ll mrekk"),
+            new("/lastpassed [ник] [количество], /lp", "Только последние пройденные игры.", "/lp mrekk 5"),
+            new("/lastbest [ник] [количество], /lb", "Самые свежие скоры из топа игрока.", "/lb mrekk"),
+            new("/score [ссылка на карту] [ник], /s", "Рекорды на карте, по 5 на страницу с кнопками. Ссылку можно не писать, а ответить командой на сообщение с картой. Если в /start выбраны картинки, отвечает как /scorep.", "/score https://osu.ppy.sh/b/1500550"),
+            new("/scorep [ссылка на карту]", "Лучший рекорд на карте картинкой поверх фона карты.", "/scorep https://osu.ppy.sh/b/1500550"),
+            new(".osr файл", "Отправь реплей файлом, и бот ответит карточкой: карта, точность, комбо, pp, ранг и попадания.")
+        ]),
+        new("beatmaps", "🗺 Карты",
+        [
+            new("/calc [ссылка] [статистика или точность] [моды]", "Калькулятор pp. Без ссылки берёт карту из сообщения, на которое отвечаешь, или последнюю карту чата.", "/calc 98.5 HDDT"),
+            new("/rnd [режим]", "Случайная ранкнутая карта выбранного режима.", "/rnd mania"),
+            new("/beatmap_leaderboard [ссылка], /bl", "Таблица лидеров участников чата на карте.", "/bl https://osu.ppy.sh/b/1500550"),
+            new("Ссылка на карту", "Отправь ссылку, и бот покажет карту и pp. Минус в конце ссылки отключает ответ. Ссылки на скор и профиль тоже работают. Если в /start выбраны картинки, бот отвечает карточкой.", "https://osu.ppy.sh/b/1500550")
+        ]),
+        new("render", "🎬 Рендер",
+        [
+            new("/render [auto +моды]", "Видео из реплея: ответь на .osr файл, на ссылку на скор или на карту (тогда будет autoplay).", "/render auto +HDDT"),
+            new("/settings", "Настройки рендера кнопками: громкость, затемнение фона, скин и другое. Только в личке с ботом."),
+            new("/setskin", "Загрузить свой скин: отправь .osk файл с подписью /setskin."),
+            new("/cursor число", "Размер курсора в рендере, от 0.1 до 2.0.", "/cursor 1.3"),
+            new("/scroll число", "Скорость прокрутки в mania, от 1 до 40.", "/scroll 25")
+        ]),
+        new("chat", "💬 Чат",
+        [
+            new("/chatstats [режим], /stats", "Топ-10 игроков этого чата по pp.", "/chatstats mania"),
+            new("/exclude ник, /include ник", "Убрать игрока из /chatstats или вернуть обратно.", "/exclude mrekk"),
+            new("/track [ник1 ник2 ник3]", "Уведомления о новых топ-скорах до трёх игроков. /track rm очищает список.", "/track mrekk whitecat"),
+            new("/ranking [код страны]", "Топ-20 игроков страны, без кода — мировой топ.", "/ranking UZ"),
+            new("/daily_stats, /weekly_stats, /monthly_stats [режим]", "Статистика скоров игроков Узбекистана за день, неделю или месяц.", "/daily_stats osu"),
+            new("/topicbot deny|allow [id темы], /topicbot list", "Выключить или включить бота в теме форума. Только для админов группы.", "/topicbot deny")
+        ]),
+        new("bot", "⚙️ Бот",
+        [
+            new("/start", "Приветствие и настройка: ответы текстом или картинками, привязка ника."),
+            new("/help", "Это меню с командами."),
+            new("/botlang", "Язык бота в этом чате: русский, английский или немецкий.")
+        ])
+    ];
 
     public string command_lang => "Выбери язык бота:";
 
-    public string command_help =>
-        $"<blockquote expandable>Команды:\n" +
-        $"<b>Важно! Если в вашем нике есть пробелы, заменяйте их на \"_\". Например, \"Blue Archive\" -> \"Blue_Archive\"</b>\n\n" +
-        $"/botlang - изменить язык в боте.\n" +
-        $"/set [nickname] - добавить\\изменить свой ник в боте.\n" +
-        $"/mode [gamemode] - изменить игровой режим по умолчанию.\n" +
-        $"/user [nickname] - краткая информация об игроке с данным юзернеймом.\n" +
-        $"/userp [nickname] - профиль игрока картинкой с кнопками режимов.\n" +
-        $"/userid [user_id] - краткая информация об игроке с данным user id.\n" +
-        $"/last [nickname] [count] - последние сыгранные игры.\n" +
-        $"/lastpassed [nickname] [count] - /last только для пасснутых скоров.\n" +
-        $"/score [beatmap_link] - ваши рекорды на этой карте.\n" +
-        $"/scorep [beatmap_link] - ваш лучший рекорд на карте картинкой.\n" +
-        $"/rnd [osu/mania/taiko/catch] - случайная карта выбранного режима (по умолчанию osu).\n" +
-        $"/osucard [nickname] [gamemode] - профильная карточка с навыками игрока.\n" +
-        $"/videopreview &lt;текст&gt; - превью видео для ссылки на скор из сообщения, на которое отвечаешь.\n" +
-        $"/userbest [nickname] [gamemode] - лучшие игры игрока.\n" +
-        $"/compare [nickname1] [nickname2] [gamemode] - сравнить игроков.\n" +
-        $"/chatstats [gamemode] - топ10 игроков в чате.\n" +
-        $"/exclude [nickname] - исключить юзера из топ10 игроков в чате.\n" +
-        $"/include [nickname] - вернуть юзера в топ10 игроков в чате.\n" +
-        $"/topicbot deny|allow [topic_id], /topicbot list - ограничить работу бота в темах (только админы групп).\n" +
-        $"/ranking [RU/UZ/country_code] - топ20 игроков для данной страны (либо глобально).\n" +
-        $"/daily_stats, /weekly_stats, /monthly_stats - статистика по всем скорам игроков за день, неделю или месяц.\n" +
-        $"/track [users1-3] - бот будет оповещать вас о новых скорах в топ50 данных игроков.\n" +
-        $"/render - рендер реплеев.\n" +
-        $"/getskin - скачать скин из видео рендера.\n" +
-        $"/settings - настройки рендера реплеев.\n" +
-        $"/setskin - отправить в бота свой скин.\n" +
-        $"/info - последняя инфа про ваш осу профиль от бота.\n" +
-        $"/calc [статистика или accuracy] [mods] - калькулятор пп выбранной карты; формат зависит от режима карты.\n" +
-        $"\n" +
-        $"Если отправить ссылку карты, бот отправит краткую информацию о ней\n" +
-        $"Чтобы избежать отправки краткой информации, добавьте в конец ссылки минус ('-')\n" +
-        $"Если отправить .osr файл реплея, бот покажет карточку с игроком, картой и pp\n" +
-        $"\n" +
-        $"По вопросам и предложениям писать @Shoukkoo</blockquote>";
-
     public string command_last => Shared.CommandLast + " пройдено";
+    public string last_ppIfFc => "{}pp при FC с {}%";
+    public string last_globalRank => "Мировой топ #{}";
 
     public string command_set =>
         "Теперь ты <b>{}</b>, {}pp💪\n" +
@@ -80,7 +141,6 @@ public sealed class Russian : ILocalization
         "⏱️{}  ⏱️{}\n" +
         "</pre>";
 
-    public string command_userbest => Shared.CommandUserBest;
 
     public string command_set_usage => "Примеры:\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
     public string command_mode_usage => "Примеры:\n<b>/mode osu</b>\n<b>/mode mania</b>";
@@ -163,7 +223,8 @@ public sealed class Russian : ILocalization
     public string error_excludeListAlreadyContainsThisId => "Этот пользователь уже был исключен из /chatstats";
     public string error_userWasNotExcluded => "Этот пользователь и так не был исключен из /chatstats";
     public string error_beatmapNotFound => "Карта не найдена";
-    public string error_dontUseTelegramUsername => "Тебе нужно вписать юзернейм игрока из osu!";
+    public string error_mentionNotLinked =>
+        "Не знаю, какой аккаунт osu! у {}. Его можно привязать командой /set, или впиши ник игрока osu!";
     public string error_osuServerUnavailable =>
         $"{error_baseMessage}\nСервера osu! временно недоступны. Попробуй ещё раз позже.";
 
@@ -287,10 +348,6 @@ public sealed class Russian : ILocalization
     public string replayRender_finishedWithLink => "Рендер завершен.\n<a href=\"{}\">Ссылка на видео</a>";
     public string replayRender_skinDownload => "\n<a href=\"{}\">Скачать скин</a>";
     public string replayRender_defaultSkin => "\nИспользуется встроенный скин.";
-    public string getSkin_replyToRender => "Ответь этой командой на видео, отправленное после /render.";
-    public string getSkin_defaultSkin => "В этом рендере использовался встроенный скин — скачивать его не нужно.";
-    public string getSkin_notFound => "Ссылка на скин в этом видео не найдена или больше недоступна.";
-    public string getSkin_downloadError => "Не удалось скачать скин с сервера рендера.";
     public string replayRender_cancelled => "Рендер был отменен.";
     public string replayRender_beatmapLengthTooLong => "Карта в этом реплее длится слишком долго. Попробуй карту, которая длится менее 30 минут. Для экспериментального рендерера лимит установлен на 20 минутах.";
 

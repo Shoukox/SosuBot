@@ -1,3 +1,5 @@
+using SosuBot.Shared;
+using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -12,9 +14,8 @@ using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database;
 using SosuBot.Database.Models;
-using SosuBot.ScoresObserver.Extensions;
 using SosuBot.ScoresObserver.Monitoring;
-using Country = SosuBot.ScoresObserver.Models.Country;
+using SosuBot.Shared.Monitoring;
 
 namespace SosuBot.ScoresObserver.Services;
 
@@ -511,31 +512,15 @@ public sealed class ScoresObserverBackgroundService(
             {
                 await _userStatisticsCache.CacheIfNeeded(stoppingToken);
 
-                ScoresResponse? stdResponse = await _osuApi.Scores.GetScores(new ScoresQueryParameters
-                {
-                    CursorString = cursors.GetValueOrDefault(StandardFeed),
-                    Ruleset = Ruleset.Osu
-                });
+                ScoresResponse? stdResponse = await GetScoreFeed(cursors, StandardFeed, Ruleset.Osu);
                 ScoresResponse? taikoResponse = iteration % 8 == 0
-                    ? await _osuApi.Scores.GetScores(new ScoresQueryParameters
-                    {
-                        CursorString = cursors.GetValueOrDefault(TaikoFeed),
-                        Ruleset = Ruleset.Taiko
-                    })
+                    ? await GetScoreFeed(cursors, TaikoFeed, Ruleset.Taiko)
                     : null;
                 ScoresResponse? fruitsResponse = iteration % 12 == 0
-                    ? await _osuApi.Scores.GetScores(new ScoresQueryParameters
-                    {
-                        CursorString = cursors.GetValueOrDefault(FruitsFeed),
-                        Ruleset = Ruleset.Fruits
-                    })
+                    ? await GetScoreFeed(cursors, FruitsFeed, Ruleset.Fruits)
                     : null;
                 ScoresResponse? maniaResponse = iteration % 4 == 0
-                    ? await _osuApi.Scores.GetScores(new ScoresQueryParameters
-                    {
-                        CursorString = cursors.GetValueOrDefault(ManiaFeed),
-                        Ruleset = Ruleset.Mania
-                    })
+                    ? await GetScoreFeed(cursors, ManiaFeed, Ruleset.Mania)
                     : null;
                 stoppingToken.ThrowIfCancellationRequested();
 
@@ -545,10 +530,9 @@ public sealed class ScoresObserverBackgroundService(
                 AddScores(allScores, fruitsResponse, Ruleset.Fruits, Playmode.Catch);
                 AddScores(allScores, maniaResponse, Ruleset.Mania, Playmode.Mania);
 
-                DateTime tashkentToday = DateTime.UtcNow.ChangeTimezone(Country.Uzbekistan).Date;
+                DateTime tashkentToday = TashkentTime.Today;
                 Score[] countryScores = allScores
-                    .Where(score => score.UserId.HasValue && score.EndedAt.HasValue)
-                    .Where(score => score.EndedAt!.Value.ChangeTimezone(Country.Uzbekistan).Date >= tashkentToday)
+                    .Where(score => score.UserId.HasValue && DailyScores.IsOfDay(score, tashkentToday))
                     .Where(score => _userStatisticsCache.ContainsUserStatistics(score.UserId!.Value))
                     .ToArray();
 
@@ -600,6 +584,27 @@ public sealed class ScoresObserverBackgroundService(
         }
     }
 
+    /// <summary>
+    /// Reads one page of the global score feed. osu! rejects a cursor that is too old with 422 (for example after the
+    /// observer was stopped for a while); then the feed restarts from the latest scores instead of retrying forever.
+    /// </summary>
+    private async Task<ScoresResponse?> GetScoreFeed(Dictionary<string, string?> cursors, string source,
+        string ruleset)
+    {
+        string? cursor = cursors.GetValueOrDefault(source);
+        try
+        {
+            return await _osuApi.Scores.GetScores(new ScoresQueryParameters { CursorString = cursor, Ruleset = ruleset });
+        }
+        catch (HttpRequestException exception) when (cursor is not null && OsuApiErrors.IsUnprocessable(exception))
+        {
+            logger.LogWarning("The {Source} score feed rejected its saved cursor; restarting from the latest scores",
+                source);
+            cursors[source] = null;
+            return await _osuApi.Scores.GetScores(new ScoresQueryParameters { Ruleset = ruleset });
+        }
+    }
+
     private async Task<Dictionary<string, string?>> LoadScoreFeedCursors(CancellationToken cancellationToken)
     {
         await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
@@ -639,82 +644,12 @@ public sealed class ScoresObserverBackgroundService(
         BotContext database = scope.ServiceProvider.GetRequiredService<BotContext>();
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
-        DailyStatistics? dailyStatistics = await database.DailyStatistics
-            .Include(statistics => statistics.ActiveUsers)
-            .Where(statistics => statistics.CountryCode == Models.CountryCode.Uzbekistan)
-            .Where(statistics => statistics.DayOfStatistic == day)
-            .OrderByDescending(statistics => statistics.Id)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (dailyStatistics is null)
-        {
-            dailyStatistics = new DailyStatistics
-            {
-                CountryCode = Models.CountryCode.Uzbekistan,
-                DayOfStatistic = day
-            };
-            database.DailyStatistics.Add(dailyStatistics);
-            await database.SaveChangesAsync(cancellationToken);
-        }
-
-        long[] scoreIds = scores
-            .Where(item => item.Score.Id.HasValue)
-            .Select(item => item.Score.Id!.Value)
-            .Distinct()
-            .ToArray();
-        Dictionary<long, ScoreEntity> existingScores = await database.ScoreEntity
-            .Where(score => scoreIds.Contains(score.ScoreId))
-            .ToDictionaryAsync(score => score.ScoreId, cancellationToken);
-
-        int[] userIds = scores
-            .Select(item => item.UserStatistics.User?.Id)
-            .Where(id => id.HasValue)
-            .Select(id => id!.Value)
-            .Distinct()
-            .ToArray();
-        Dictionary<int, UserEntity> existingUsers = await database.UserEntity
-            .Where(user => userIds.Contains(user.UserId))
-            .ToDictionaryAsync(user => user.UserId, cancellationToken);
-        HashSet<int> activeUserIds = dailyStatistics.ActiveUsers.Select(user => user.UserId).ToHashSet();
-
-        foreach ((Score score, UserStatistics userStatistics) in scores)
-        {
-            if (!score.Id.HasValue || userStatistics.User?.Id is not int userId)
-                continue;
-
-            if (existingScores.TryGetValue(score.Id.Value, out ScoreEntity? existingScore))
-            {
-                existingScore.ScoreJson = score;
-                existingScore.DailyStatisticsId ??= dailyStatistics.Id;
-            }
-            else
-            {
-                var scoreEntity = new ScoreEntity
-                {
-                    ScoreId = score.Id.Value,
-                    ScoreJson = score,
-                    DailyStatisticsId = dailyStatistics.Id
-                };
-                database.ScoreEntity.Add(scoreEntity);
-                existingScores.Add(scoreEntity.ScoreId, scoreEntity);
-            }
-
-            if (!existingUsers.TryGetValue(userId, out UserEntity? userEntity))
-            {
-                userEntity = new UserEntity { UserId = userId, UserJson = userStatistics.User };
-                database.UserEntity.Add(userEntity);
-                existingUsers.Add(userId, userEntity);
-            }
-            else
-            {
-                userEntity.UserJson = userStatistics.User;
-            }
-
-            if (activeUserIds.Add(userId))
-                dailyStatistics.ActiveUsers.Add(userEntity);
-
-            if (score.BeatmapId.HasValue && !dailyStatistics.BeatmapsPlayed.Contains(score.BeatmapId.Value))
-                dailyStatistics.BeatmapsPlayed.Add(score.BeatmapId.Value);
-        }
+        DailyStatistics dailyStatistics = await DailyScores.OfDayAsync(database, day, cancellationToken);
+        await DailyScores.AddAsync(database, dailyStatistics,
+            scores.Where(item => item.UserStatistics.User is not null)
+                .Select(item => (item.Score, item.UserStatistics.User!))
+                .ToList(),
+            cancellationToken);
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
         foreach ((string source, string? cursor) in cursorUpdates)

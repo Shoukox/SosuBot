@@ -1,13 +1,14 @@
-using Microsoft.Extensions.DependencyInjection;
+using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
 using osu.Game.Rulesets.Catch.Mods;
 using osu.Game.Rulesets.Mania.Mods;
 using osu.Game.Rulesets.Mods;
 using osu.Game.Rulesets.Osu.Mods;
 using osu.Game.Rulesets.Scoring;
 using osu.Game.Rulesets.Taiko.Mods;
-using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Users.Models;
-using SosuBot.Database;
+using SosuBot.Beatmaps;
+using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
@@ -20,117 +21,76 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public class OsuCalcCommand : CommandBase<Message>
+public class OsuCalcCommand(ScoreHelper scoreHelper, PlayEvaluator playEvaluator, BeatmapLookup beatmapLookup) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/calc"];
-    public static readonly string Description = "[статистика или accuracy] [моды] рассчитать PP по карте";
+    public static readonly string Description = "[ссылка на карту] [статистика или accuracy] [моды] рассчитать PP по карте";
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private CachingHelper _cachingHelper = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BeatmapsService _beatmapsService = null!;
-    private BotContext _database = null!;
-    private IPerformanceCalculator _performanceCalculator = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _cachingHelper = Context.ServiceProvider.GetRequiredService<CachingHelper>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _beatmapsService = Context.ServiceProvider.GetRequiredService<BeatmapsService>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _performanceCalculator = Context.ServiceProvider.GetRequiredService<IPerformanceCalculator>();
-    }
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly PlayEvaluator _playEvaluator = playEvaluator;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
+
+        await Context.Reply.WaitAsync();
+
+        (BeatmapRequest beatmapRequest, IReadOnlyList<string> rest) =
+            Context.Update.ToBeatmapRequest(OsuCommandArguments.GetParameters(Context.Update.Text!));
+        string[] parameters = rest.ToArray();
+        BeatmapLookupResult beatmapResult = await beatmapLookup.FindAsync(beatmapRequest, Context.CancellationToken);
+        if (beatmapResult.Beatmap is not { } beatmap)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
+            await Context.Reply.SendAsync(beatmapResult.ErrorText(language, language.error_beatmapNotFound + $"\n{language.calc_usage}"));
             return;
         }
 
-        TelegramChat? chat = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
-        await Task.Delay(500);
-
-        string[] parameters = OsuCommandArguments.GetParameters(Context.Update.Text!);
-        BeatmapExtended? beatmap = await GetBeatmapAsync(chat);
-        if (beatmap is null)
+        if (beatmap.ModeInt is null)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_beatmapNotFound);
+            await Context.Reply.SendAsync(language.error_beatmapNotFound);
             return;
         }
-
-        if (beatmap.ModeInt is not { } modeInt)
+        if (Modes.FromId(beatmap.ModeInt) is not { } playmode)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_beatmapNotFound);
-            return;
-        }
-        Playmode playmode = (Playmode)modeInt;
-        if (playmode is not (Playmode.Osu or Playmode.Taiko or Playmode.Catch or Playmode.Mania))
-        {
-            await waitMessage.EditAsync(Context.BotClient, LocalizationMessageHelper.CalcOnlySupportsModeMaps(language, "osu!std, osu!taiko, osu!catch, osu!mania"));
-            return;
-        }
-
-        if (beatmap.CalculateObjectsAmount() >= 20000)
-        {
-            await waitMessage.EditAsync(Context.BotClient, language.error_baseMessage + $"\n{language.calc_tooManyObjects}");
+            await Context.Reply.SendAsync(LocalizationMessageHelper.CalcOnlySupportsModeMaps(language, "osu!std, osu!taiko, osu!catch, osu!mania"));
             return;
         }
 
         if (!TryParseInput(parameters, playmode, beatmap, out double? accuracy, out Dictionary<HitResult, int>? statistics,
                 out Mod[] mods))
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_baseMessage + $"\n{language.calc_usage}");
+            await Context.Reply.SendAsync(language.error_baseMessage + $"\n{language.calc_usage}");
             return;
         }
 
-        using Stream beatmapFile = await _beatmapsService.DownloadOrCacheBeatmapAsync(beatmap.Id!.Value, beatmap.Checksum, Context.CancellationToken);
-        Mod[] classicMods = AddClassicMod(mods, playmode);
-        PPCalculationResult? lazer = await _performanceCalculator.CalculatePpAsync(
-            beatmap.Id.Value, beatmapFile, accuracy, scoreMods: mods, scoreStatistics: statistics,
-            rulesetId: (int)playmode, cancellationToken: Context.CancellationToken);
-        beatmapFile.Position = 0;
-        PPCalculationResult? stable = await _performanceCalculator.CalculatePpAsync(
-            beatmap.Id.Value, beatmapFile, accuracy, scoreMods: classicMods, scoreStatistics: statistics,
-            rulesetId: (int)playmode, cancellationToken: Context.CancellationToken);
+        PlayEvaluation lazer = await _playEvaluator.EvaluateAsync(
+            Play.Hypothetical(playmode, mods, ScoringSystem.Lazer, accuracy, statistics), beatmap,
+            Context.CancellationToken);
+        PlayEvaluation stable = await _playEvaluator.EvaluateAsync(
+            Play.Hypothetical(playmode, mods, ScoringSystem.Stable, accuracy, statistics), beatmap,
+            Context.CancellationToken);
 
-        if (lazer is null || stable is null)
+        if (!lazer.IsEvaluated || !stable.IsEvaluated)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_baseMessage);
+            bool tooLong = lazer.Outcome == PlayEvaluationOutcome.BeatmapTooLong ||
+                           stable.Outcome == PlayEvaluationOutcome.BeatmapTooLong;
+            await Context.Reply.SendAsync(tooLong ? language.error_baseMessage + $"\n{language.calc_tooManyObjects}" : language.error_baseMessage);
             return;
         }
 
-        Dictionary<HitResult, int> displayedStatistics = statistics ?? lazer.ScoreStatistics;
-        string statsText = _scoreHelper.GetScoreStatisticsText(displayedStatistics, playmode);
+        // For long beatmaps rosu-pp evaluates the play and does not report the hit results it generated.
+        Dictionary<HitResult, int>? displayedStatistics = statistics ?? lazer.Official?.ScoreStatistics;
+        string statsLine = displayedStatistics is null
+            ? ""
+            : $"{Hits.Text(displayedStatistics, playmode)}/{displayedStatistics.GetValueOrDefault(HitResult.Miss, 0)}❌\n";
         string textToSend = $"<b>{playmode.ToGamemode()}</b>\n<b>[{beatmap.Version.EncodeHtml()}]</b>\n\n" +
-            $"<b>+{mods.ModsToString(playmode)}</b> {_scoreHelper.GetFormattedNumConsideringNull(stable.DifficultyAttributes.StarRating, round: false)}⭐️\n" +
-            $"{statsText}/{displayedStatistics.GetValueOrDefault(HitResult.Miss, 0)}❌\n" +
-            $"Lazer: {_scoreHelper.GetFormattedNumConsideringNull(lazer.CalculatedAccuracy * 100, round: false)}% - <b><u>{_scoreHelper.GetFormattedNumConsideringNull(lazer.PP)}pp</u></b>\n" +
-            $"Stable: {_scoreHelper.GetFormattedNumConsideringNull(stable.CalculatedAccuracy * 100, round: false)}% - <b><u>{_scoreHelper.GetFormattedNumConsideringNull(stable.PP)}pp</u></b>";
-        await waitMessage.EditAsync(Context.BotClient, textToSend);
-    }
-
-    private async Task<BeatmapExtended?> GetBeatmapAsync(TelegramChat? chat)
-    {
-        var link = OsuHelper.ParseOsuBeatmapLink(Context.Update.ReplyToMessage?.GetAllLinks(), out var beatmapsetId, out var beatmapId);
-        if (link is not null && beatmapId is null && beatmapsetId is not null)
-        {
-            BeatmapsetExtended? set = await _cachingHelper.GetOrCacheBeatmapset(beatmapsetId.Value, _osuApiV2);
-            beatmapId = set?.Beatmaps?.FirstOrDefault()?.Id;
-        }
-        else if (link is null)
-        {
-            beatmapId = chat?.LastBeatmapId;
-        }
-        return beatmapId is null ? null : await _cachingHelper.GetOrCacheBeatmap(beatmapId.Value, _osuApiV2);
+            $"<b>+{ModsText.Of(mods)}</b> {ScoreFormat.Stars(stable.StarRating)}⭐️\n" +
+            statsLine +
+            $"Lazer: {ScoreFormat.AccuracyOfFraction(lazer.Accuracy)}% - <b><u>{ScoreFormat.Pp(lazer.Pp)}pp</u></b>\n" +
+            $"Stable: {ScoreFormat.AccuracyOfFraction(stable.Accuracy)}% - <b><u>{ScoreFormat.Pp(stable.Pp)}pp</u></b>";
+        await Context.Reply.SendAsync(textToSend);
+        await beatmapLookup.RememberAsync(Context.Update.Chat.Id, beatmap.Id!.Value, Context.CancellationToken);
     }
 
     private static bool TryParseInput(string[] parameters, Playmode playmode, BeatmapExtended beatmap,
@@ -245,16 +205,4 @@ public class OsuCalcCommand : CommandBase<Message>
         return int.TryParse(text.Trim().TrimStart('x', 'X'), out count);
     }
 
-    private static Mod[] AddClassicMod(Mod[] mods, Playmode playmode)
-    {
-        Mod classic = playmode switch
-        {
-            Playmode.Osu => new OsuModClassic(),
-            Playmode.Taiko => new TaikoModClassic(),
-            Playmode.Catch => new CatchModClassic(),
-            Playmode.Mania => new ManiaModClassic(),
-            _ => throw new ArgumentOutOfRangeException(nameof(playmode))
-        };
-        return mods.Concat([classic]).Distinct().ToArray();
-    }
 }

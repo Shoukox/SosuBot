@@ -141,6 +141,16 @@ namespace SosuBot.Services
             return request;
         }
 
+        /// <summary>
+        /// A 401 means the server no longer accepts the cached token (tokens were reset or the secret replaced).
+        /// Dropping it makes the next request fetch a new one instead of failing until the cached expiry.
+        /// </summary>
+        private void ForgetTokenIfRejected(HttpResponseMessage response, bool authorized)
+        {
+            if (authorized && response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                _jwtTokenExpiresAt = DateTimeOffset.MinValue;
+        }
+
         private async Task<T?> MakeRequest<T>(
             HttpMethod method,
             HttpContent? content,
@@ -155,6 +165,7 @@ namespace SosuBot.Services
                     return default;
 
                 using HttpResponseMessage response = await _httpClient.SendAsync(request);
+                ForgetTokenIfRejected(response, authorizeAsSosuBot);
                 if (!response.IsSuccessStatusCode)
                     return default;
 
@@ -186,6 +197,7 @@ namespace SosuBot.Services
                     return false;
 
                 using HttpResponseMessage response = await _httpClient.SendAsync(request);
+                ForgetTokenIfRejected(response, authorizeAsSosuBot);
                 return response.IsSuccessStatusCode;
             }
             catch (OperationCanceledException)
@@ -236,68 +248,8 @@ namespace SosuBot.Services
             return await MakeRequest<SkinUploadResponse>(
                 HttpMethod.Post,
                 multipart,
-                "skins/upload-skin");
-        }
-
-        public async Task<SkinDownloadResult?> DownloadSkin(string skinFileName, CancellationToken cancellationToken = default)
-        {
-            if (!IsValidSkinFileName(skinFileName))
-                return null;
-
-            try
-            {
-                Uri skinUri = new(_serverUri, $"skins/{skinFileName}");
-                using HttpResponseMessage response = await _httpClient.GetAsync(skinUri, cancellationToken);
-                if (!response.IsSuccessStatusCode)
-                    return null;
-
-                byte[] content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-                string fileName = response.Content.Headers.ContentDisposition?.FileNameStar
-                    ?? response.Content.Headers.ContentDisposition?.FileName?.Trim('"')
-                    ?? DecodeSkinFileName(skinFileName);
-                return new SkinDownloadResult(content, fileName);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "Could not download skin {SkinFileName}", skinFileName);
-                return null;
-            }
-        }
-
-        public static bool TryGetSkinFileName(Uri uri, out string skinFileName)
-        {
-            skinFileName = string.Empty;
-            string[] pathParts = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (pathParts.Length != 2 || !pathParts[0].Equals("skins", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            skinFileName = Uri.UnescapeDataString(pathParts[1]);
-            return IsValidSkinFileName(skinFileName);
-        }
-
-        private static bool IsValidSkinFileName(string fileName)
-        {
-            if (!fileName.EndsWith(".osk", StringComparison.OrdinalIgnoreCase))
-                return false;
-
-            string hex = fileName[..^4];
-            return hex.Length > 0 && hex.Length % 2 == 0 && hex.All(Uri.IsHexDigit);
-        }
-
-        private static string DecodeSkinFileName(string skinFileName)
-        {
-            try
-            {
-                return Encoding.ASCII.GetString(Convert.FromHexString(skinFileName[..^4])) + ".osk";
-            }
-            catch (FormatException)
-            {
-                return "skin.osk";
-            }
+                "skins/upload-skin",
+                authorizeAsSosuBot: true);
         }
 
         public async Task<RenderJob?> GetRenderJobInfo(int jobId)
@@ -305,7 +257,8 @@ namespace SosuBot.Services
             return await MakeRequest<RenderJob>(
                 HttpMethod.Post,
                 null,
-                $"render/get-render-job-info?job-id={jobId}");
+                $"render/get-render-job-info?job-id={jobId}",
+                authorizeAsSosuBot: true);
         }
 
         public async Task<bool> CancelRender(int jobId)
@@ -382,8 +335,6 @@ namespace SosuBot.Services
             [JsonPropertyName("location")]
             public string Location { get; set; } = string.Empty;
         }
-
-        public sealed record SkinDownloadResult(byte[] Content, string FileName);
 
         public class OnlineRenderer
         {

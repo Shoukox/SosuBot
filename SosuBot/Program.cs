@@ -3,26 +3,33 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Caching.Hybrid;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
 using OsuApi.BanchoV2;
 using Polly;
+using SosuBot.Beatmaps;
 using SosuBot.Configuration;
-using SosuBot.Calculators.Official;
+using SosuBot.Calculators;
+using SosuBot.Players;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Graphics;
 using SosuBot.Helpers;
-using SosuBot.Logging;
+using SosuBot.Shared.Logging;
+using SosuBot.Shared.Monitoring;
+using SosuBot.Shared.Http;
 using SosuBot.Monitoring;
 using SosuBot.PerformanceCalculator;
 using SosuBot.Services;
+using SosuBot.Services.Ai;
 using SosuBot.Services.BackgroundServices;
 using SosuBot.Services.StartupServices;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers;
+using SosuBot.TelegramHandlers.Abstract;
 using StackExchange.Redis;
 using Telegram.Bot;
 
@@ -79,8 +86,8 @@ internal class Program
         }
 
         // Policy
-        IAsyncPolicy<HttpResponseMessage> pollyPolicies = PollyPolicies.GetCombinedPolicy();
-        IAsyncPolicy<HttpResponseMessage> telegramPollyPolicy = PollyPolicies.GetTelegramPolicy();
+        Func<ILogger, IAsyncPolicy<HttpResponseMessage>> pollyPolicies = PollyPolicies.GetCombinedPolicy;
+        Func<ILogger, IAsyncPolicy<HttpResponseMessage>> telegramPollyPolicy = PollyPolicies.GetTelegramPolicy;
 
         // Services
         IConfigurationSection botConfig = builder.Configuration.GetSection(nameof(BotConfiguration));
@@ -94,10 +101,21 @@ internal class Program
         builder.Services.AddSingleton<BotMetrics>();
         // Disposed with the host; the calculator owns a bounded in-memory cache.
         builder.Services.AddSingleton<IPerformanceCalculator>(_ => new PPCalculator());
+        // Long beatmaps (docs/adr/0001-long-beatmaps-use-rosu-pp.md).
+        builder.Services.AddSingleton(provider =>
+            new RosuPerformanceCalculator(provider.GetRequiredService<ILogger<RosuPerformanceCalculator>>()));
+        builder.Services.AddSingleton<IBeatmapFileSource>(provider => provider.GetRequiredService<BeatmapsService>());
+        builder.Services.AddSingleton<PlayEvaluator>();
         builder.Services.AddSingleton<CommandUsageRecorder>();
         builder.Services.AddHostedService<MetricsServerHostedService>();
         builder.Services.AddHostedService<MetricsSnapshotBackgroundService>();
         builder.Services.AddSingleton<TelegramUserDirectory>();
+        builder.Services.AddSingleton<IOsuPlayerDirectory, BanchoOsuPlayerDirectory>();
+        builder.Services.AddScoped<ILinkedPlayers, DatabaseLinkedPlayers>();
+        builder.Services.AddScoped<PlayerLookup>();
+        builder.Services.AddSingleton<IOsuBeatmaps, CachedOsuBeatmaps>();
+        builder.Services.AddScoped<IChatBeatmaps, DatabaseChatBeatmaps>();
+        builder.Services.AddScoped<BeatmapLookup>();
         builder.Services.AddSingleton<ChatModerationService>();
         builder.Services.AddCustomHttpClient(
                             nameof(ITelegramBotClient),
@@ -131,7 +149,6 @@ internal class Program
 
         builder.Services.AddSingleton<CachingHelper>();
         builder.Services.AddSingleton<ScoreHelper>();
-        builder.Services.AddSingleton<OfficialPerformanceHelper>();
         builder.Services.AddSingleton<PlayerSkillCalculator>();
         builder.Services.AddSingleton<ProfileCardGenerator>();
         builder.Services.AddSingleton<ScorePreviewGenerator>();
@@ -141,6 +158,10 @@ internal class Program
         builder.Services.AddSingleton<UserProfileCardService>();
         builder.Services.AddSingleton<ScoreCardGenerator>();
         builder.Services.AddSingleton<ScoreCardService>();
+        builder.Services.AddSingleton<BeatmapCardGenerator>();
+        builder.Services.AddSingleton<BeatmapCardService>();
+        builder.Services.AddSingleton<ReplyStyleExamplesGenerator>();
+        builder.Services.AddSingleton<ReplyStyleExamples>();
         builder.Services.AddSingleton<OsuProfileImageService>();
         builder.Services.AddSingleton<OsuCardService>();
         builder.Services.AddSingleton<VideoPreviewService>();
@@ -161,8 +182,10 @@ internal class Program
                 logger,
                 httpClient);
         });
-        builder.Services.AddSingleton<OpenAiService>();
-        builder.Services.AddSingleton<SosuBot.Services.Ai.AiToolbox>();
+        builder.Services.AddSingleton<IAiModel, OpenAiModel>();
+        builder.Services.AddSingleton(_ => AiPersona.FromFile());
+        builder.Services.AddSingleton<AiReplyGenerator>();
+        builder.Services.AddAiTools();
         builder.Services.AddSingleton<SosuBot.Services.Ai.AiChatMemory>();
         builder.Services.AddSingleton<SosuBot.Services.Ai.AiChatResponder>();
         builder.Services.AddSingleton<BeatmapFileCache>();
@@ -207,6 +230,9 @@ internal class Program
             return new RateLimiterFactory(redis, logger);
         });
 
+        builder.Services.AddSingleton<ICommandRateLimits, RedisCommandRateLimits>();
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.AddSingleton<CommandPipeline>();
         builder.Services.AddScoped<UpdateHandler>();
         builder.Services.AddHostedService<ConfigureBotService>();
         builder.Services.AddHostedService<PollingBackgroundService>();

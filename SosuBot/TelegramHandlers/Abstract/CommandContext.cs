@@ -1,16 +1,19 @@
-﻿using Telegram.Bot;
+﻿using SosuBot.Localization;
+using Telegram.Bot;
 
 namespace SosuBot.TelegramHandlers.Abstract;
 
 public class CommandContext<TUpdateType>(
     ITelegramBotClient botClient,
     TUpdateType update,
-    IServiceProvider serviceProvider,
+    ICommandReply reply,
+    Func<ILocalization> language,
     CancellationToken cancellationToken) : ICommandContext<TUpdateType>
     where TUpdateType : class
 {
     public ITelegramBotClient BotClient { get; } = botClient;
     public TUpdateType Update { get; } = update;
-    public IServiceProvider ServiceProvider { get; } = serviceProvider;
+    public ICommandReply Reply { get; } = reply;
+    public ILocalization Language => language();
     public CancellationToken CancellationToken { get; } = cancellationToken;
 }

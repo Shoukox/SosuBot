@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
@@ -13,34 +12,21 @@ namespace SosuBot.TelegramHandlers.Commands;
 /// Talks to the AI persona, like <c>/c ai</c>. Only admins can use it while it is in development; everyone else is
 /// told so.
 /// </summary>
-public sealed class AiCommand : CommandBase<Message>
+public sealed class AiCommand(AiChatResponder aiChatResponder, BotContext database) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/ai"];
     public static readonly string Description = "поговорить с ИИ (в разработке)";
 
-    private AiChatResponder _aiChatResponder = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _aiChatResponder = Context.ServiceProvider.GetRequiredService<AiChatResponder>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    private readonly AiChatResponder _aiChatResponder = aiChatResponder;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
-        long senderId = Context.Update.From!.Id;
-        OsuUser? sender = await _database.OsuUsers.FindAsync(senderId);
-        if (sender?.IsAdmin != true && !ChatModerationService.IsCreator(senderId))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, Context.GetLocalization().ai_inDevelopment);
-            return;
-        }
-
         // Everything after the command, line breaks included; a bare "/ai" in reply to a message asks about it.
-        string prompt = AiChatMemory.ExtractAiCommandPrompt(Context.Update.Text!) ?? "";
-        await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, _database,
-            Context.CancellationToken);
+        string prompt = AiChatMemory.ExtractAiCommandPrompt(AiChatMemory.TextWithLinks(Context.Update)!) ?? "";
+        AiResponseOutcome outcome = await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt,
+            _database, Context.CancellationToken);
+        if (outcome == AiResponseOutcome.Denied)
+            await Context.Reply.SendAsync(Context.GetLocalization().ai_inDevelopment);
     }
 }

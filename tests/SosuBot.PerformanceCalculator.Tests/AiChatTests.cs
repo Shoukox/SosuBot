@@ -1,13 +1,8 @@
-using System.Text.Json;
-using Microsoft.Extensions.Logging.Abstractions;
-using OpenAI.Responses;
 using SosuBot.Services;
 using SosuBot.Services.Ai;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Xunit;
-
-#pragma warning disable OPENAI001
 
 namespace SosuBot.PerformanceCalculator.Tests;
 
@@ -28,16 +23,16 @@ public sealed class AiChatTests
     };
 
     [Fact]
-    public void MemoryKeepsTheLastTwentyMessagesOfAChat()
+    public void MemoryKeepsTheLastMessagesOfAChat()
     {
         var memory = new AiChatMemory();
-        for (var i = 1; i <= 30; i++)
+        for (var i = 1; i <= 30 + AiChatMemory.StoredMessagesPerChat; i++)
             memory.Remember(GroupMessage(i, $"сообщение {i}"));
 
         IReadOnlyList<AiChatMessage> recent = memory.GetRecent(-100);
-        Assert.Equal(AiChatMemory.MessagesPerChat, recent.Count);
-        Assert.Equal("сообщение 11", recent[0].Text);
-        Assert.Equal("сообщение 30", recent[^1].Text);
+        Assert.Equal(AiChatMemory.StoredMessagesPerChat, recent.Count);
+        Assert.Equal("сообщение 31", recent[0].Text);
+        Assert.Equal($"сообщение {30 + AiChatMemory.StoredMessagesPerChat}", recent[^1].Text);
     }
 
     [Fact]
@@ -84,13 +79,13 @@ public sealed class AiChatTests
     public void MemoryRemembersRepliesAndTheAssistantsOwnMessages()
     {
         var memory = new AiChatMemory();
-        Message question = GroupMessage(1, "кто фкнул?");
+        Message question = GroupMessage(1, "кто фкшнул?");
         memory.Remember(GroupMessage(2, "я", userId: 2, reply: question));
         memory.RememberAssistant(-100, 3, "умничка", "Шахзод", "я");
 
         IReadOnlyList<AiChatMessage> recent = memory.GetRecent(-100);
         Assert.Equal("Шахзод", recent[0].ReplyToAuthorName);
-        Assert.Equal("кто фкнул?", recent[0].ReplyToText);
+        Assert.Equal("кто фкшнул?", recent[0].ReplyToText);
         Assert.True(memory.IsAssistantMessage(-100, 3));
         Assert.False(memory.IsAssistantMessage(-100, 2));
     }
@@ -131,24 +126,5 @@ public sealed class AiChatTests
     }
 
     [Fact]
-    public void ToolSchemasSatisfyOpenAiStrictMode()
-    {
-        var toolbox = new AiToolbox(null!, null!, null!, null!, null!, null!, NullLogger<AiToolbox>.Instance);
-
-        foreach (FunctionTool tool in toolbox.Tools.Cast<FunctionTool>())
-        {
-            using JsonDocument schema = JsonDocument.Parse(tool.FunctionParameters.ToString());
-            JsonElement root = schema.RootElement;
-            string[] properties = root.GetProperty("properties").EnumerateObject().Select(p => p.Name).Order().ToArray();
-            string[] required = root.GetProperty("required").EnumerateArray().Select(p => p.GetString()!).Order().ToArray();
-
-            Assert.True(tool.StrictModeEnabled, tool.FunctionName);
-            Assert.False(root.GetProperty("additionalProperties").GetBoolean(), tool.FunctionName);
-            // Strict mode demands every property in "required"; optional ones are nullable instead.
-            Assert.Equal(properties, required);
-        }
-
-        Assert.Contains(toolbox.Tools.Cast<FunctionTool>(), tool => tool.FunctionName == "calculate_pp");
-        Assert.Equal("|||", OpenAiService.MessageSeparator);
-    }
+    public void TheModelSeparatesMessagesWithThreeBars() => Assert.Equal("|||", AiReplyGenerator.MessageSeparator);
 }

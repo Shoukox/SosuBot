@@ -8,6 +8,7 @@ using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database.Models;
 using SosuBot.Helpers;
+using SosuBot.PerformanceCalculator;
 using Mod = osu.Game.Rulesets.Mods.Mod;
 
 namespace SosuBot.Extensions;
@@ -90,37 +91,37 @@ public static class OsuTypesExtensions
         return osuMods.ToArray();
     }
 
-    public static string ModsToString(this Mod[] mods, Playmode playmode,
-        bool acronymsToUpper = true)
+    /// <summary>The speed of the first rate-changing mod (DT, NC, HT, DC with their custom speeds), otherwise 1.</summary>
+    public static double GetClockRate(this IEnumerable<Mod>? mods)
     {
-        if (mods.Length == 0) return "NM";
-        return string.Join("",
-            mods.Select(m => acronymsToUpper ? m.Acronym.ToUpperInvariant() : m.Acronym.ToLowerInvariant()));
+        double? rate = mods?
+            .OfType<ModRateAdjust>()
+            .Select(mod => (double?)mod.SpeedChange.Value)
+            .FirstOrDefault();
+
+        return rate is > 0 && double.IsFinite(rate.Value) ? rate.Value : 1;
     }
 
-    public static string ToGamemode(this Playmode playmode)
+    /// <summary>
+    /// The maximum combo of the score's beatmap as the score's client counts it, worked out by osu! itself
+    /// (<see cref="osu.Game.Scoring.ScoreInfoExtensions.GetMaximumAchievableCombo" />) from the score's
+    /// <c>maximum_statistics</c>, with no request for the beatmap. For an osu!stable score that includes
+    /// <c>legacy_combo_increase</c> and equals the website's <c>max_combo</c>; in osu!lazer a mania long note gives
+    /// exactly 2 combo, so a lazer mania score can have a lower maximum. <c>null</c> without maximum statistics.
+    /// </summary>
+    public static int? BeatmapMaxCombo(this Score score)
     {
-        return playmode switch
-        {
-            Playmode.Osu => "osu!std",
-            Playmode.Taiko => "osu!taiko",
-            Playmode.Catch => "osu!catch",
-            Playmode.Mania => "osu!mania",
-            _ => throw new NotImplementedException()
-        };
+        if (score.MaximumStatistics is not { } maximum)
+            return null;
+
+        int combo = osu.Game.Scoring.ScoreInfoExtensions.GetMaximumAchievableCombo(
+            new osu.Game.Scoring.ScoreInfo { MaximumStatistics = maximum.ToStatistics() });
+        return combo > 0 ? combo : null;
     }
 
-    public static string ToRuleset(this Playmode playmode)
-    {
-        return playmode switch
-        {
-            Playmode.Osu => Ruleset.Osu,
-            Playmode.Taiko => Ruleset.Taiko,
-            Playmode.Catch => Ruleset.Fruits,
-            Playmode.Mania => Ruleset.Mania,
-            _ => throw new NotImplementedException()
-        };
-    }
+    /// <summary>The score's combo and, when known, the beatmap's maximum for it: «412x/1262», the text adds the last x.</summary>
+    public static string ComboOutOfMaximum(this Score score) =>
+        score.BeatmapMaxCombo() is { } maximum ? $"{score.MaxCombo}x/{maximum}" : $"{score.MaxCombo}";
 
     public static int CalculateSumOfHitResults(this Score score, Playmode playmode)
     {
@@ -136,32 +137,5 @@ public static class OsuTypesExtensions
     {
         return beatmapExtended.CountCircles!.Value + beatmapExtended.CountSliders!.Value +
                beatmapExtended.CountSpinners!.Value;
-    }
-
-    public static Dictionary<HitResult, int> GetMaximumStatistics(
-        this BeatmapExtended beatmapExtended, Playmode playmode = Playmode.Osu)
-    {
-        return playmode switch
-        {
-            Playmode.Osu => new Dictionary<HitResult, int>
-            {
-                {
-                    HitResult.Great,
-                    beatmapExtended.CountCircles!.Value + beatmapExtended.CountSliders!.Value +
-                    beatmapExtended.CountSpinners!.Value
-                }
-            },
-            Playmode.Mania => new Dictionary<HitResult, int>
-            {
-                {
-                    HitResult.Perfect,
-                    beatmapExtended.CountCircles!.Value + 2 * beatmapExtended.CountSliders!.Value +
-                    beatmapExtended.CountSpinners!.Value
-                }
-            },
-            Playmode.Catch => throw new NotImplementedException(),
-            Playmode.Taiko => throw new NotImplementedException(),
-            _ => throw new NotImplementedException()
-        };
     }
 }

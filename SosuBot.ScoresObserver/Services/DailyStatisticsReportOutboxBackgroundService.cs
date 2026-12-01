@@ -1,3 +1,4 @@
+using SosuBot.Shared;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -5,8 +6,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SosuBot.Database;
 using SosuBot.Database.Models;
-using SosuBot.ScoresObserver.Extensions;
-using Country = SosuBot.ScoresObserver.Models.Country;
 
 namespace SosuBot.ScoresObserver.Services;
 
@@ -51,7 +50,7 @@ public sealed class DailyStatisticsReportOutboxBackgroundService(
 
     private async Task QueueYesterdayReportsAsync(CancellationToken cancellationToken)
     {
-        DateTime tashkentToday = DateTime.UtcNow.ChangeTimezone(Country.Uzbekistan).Date;
+        DateTime tashkentToday = TashkentTime.Today;
         DateTime completedDay = tashkentToday.AddDays(-1);
 
         await using AsyncServiceScope scope = scopeFactory.CreateAsyncScope();
@@ -66,7 +65,7 @@ public sealed class DailyStatisticsReportOutboxBackgroundService(
 
         DailyStatistics? statistic = await database.DailyStatistics
             .AsNoTracking()
-            .Where(item => item.CountryCode == Models.CountryCode.Uzbekistan)
+            .Where(item => item.CountryCode == CountryCode.Uzbekistan)
             .Where(item => item.DayOfStatistic >= completedDay && item.DayOfStatistic < tashkentToday)
             .OrderByDescending(item => item.Id)
             .FirstOrDefaultAsync(cancellationToken);

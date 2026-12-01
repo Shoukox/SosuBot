@@ -1,9 +1,18 @@
+using System.ComponentModel.DataAnnotations;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging.Abstractions;
+using OpenAI.Responses;
+using SosuBot.Database.Models;
 using SosuBot.Services.Ai;
+using SosuBot.Services.Ai.Tools;
 using SosuBot.TelegramHandlers.Abstract;
 using Telegram.Bot.Types;
 using Xunit;
+
+#pragma warning disable OPENAI001
 
 namespace SosuBot.PerformanceCalculator.Tests;
 
@@ -17,20 +26,119 @@ public sealed class AiToolsTests
 
     private static readonly AiToolContext GroupContext = new(-100, PrivateChat: false, SpeakerId: 1, _ => Task.FromResult(true));
 
-    [Fact]
-    public void ToolNamesAreUniqueAndEveryToolIsDispatched()
-    {
-        var toolbox = new AiToolbox(null!, null!, null!, null!, null!, null!, NullLogger<AiToolbox>.Instance);
-        string[] names = AiToolbox.Definitions.Select(tool => tool.Name).ToArray();
-        Assert.Equal(names.Length, names.Distinct().Count());
+    private static readonly AiToolInfo[] Tools = AiTools.Types.Select(AiToolInfo.Of).ToArray();
 
-        foreach (string name in names)
+    [Fact]
+    public void EveryToolIsRegisteredOnceUnderItsOwnName()
+    {
+        Type[] declared = typeof(AiToolbox).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && typeof(IAiTool).IsAssignableFrom(type))
+            .ToArray();
+
+        Assert.Equal(declared.Select(type => type.Name).Order(), AiTools.Types.Select(type => type.Name).Order());
+        Assert.Equal(Tools.Length, Tools.Select(tool => tool.Name).Distinct().Count());
+        Assert.All(Tools, tool => Assert.Matches("^[a-z_]+$", tool.Name));
+    }
+
+    [Fact]
+    public void ToolSchemasSatisfyOpenAiStrictMode()
+    {
+        foreach (AiToolInfo tool in Tools)
         {
-            // Without services the call fails inside the tool, which proves the dispatcher knows it.
-            string output = toolbox.ExecuteAsync(name, BinaryData.FromString("{}"), GroupContext, CancellationToken.None)
-                .GetAwaiter().GetResult();
-            Assert.DoesNotContain("unknown tool", output);
+            using JsonDocument schema = JsonDocument.Parse(tool.Schema);
+            JsonElement root = schema.RootElement;
+            JsonProperty[] properties = root.GetProperty("properties").EnumerateObject().ToArray();
+            string[] required = root.GetProperty("required").EnumerateArray().Select(p => p.GetString()!).ToArray();
+
+            Assert.False(root.GetProperty("additionalProperties").GetBoolean(), tool.Name);
+            // Strict mode demands every property in "required"; optional ones are nullable instead.
+            Assert.Equal(properties.Select(p => p.Name).Order(), required.Order());
+
+            Dictionary<string, JsonPropertyInfo> arguments = AiToolArguments.Options.GetTypeInfo(tool.ArgumentsType)
+                .Properties.ToDictionary(p => p.Name);
+            foreach (JsonProperty property in properties)
+            {
+                string where = $"{tool.Name}.{property.Name}";
+                JsonPropertyInfo argument = arguments[property.Name];
+                Assert.True(property.Value.TryGetProperty("type", out JsonElement type), where);
+
+                bool schemaNullable = type.ValueKind == JsonValueKind.Array &&
+                                      type.EnumerateArray().Any(t => t.GetString() == "null");
+                bool argumentNullable = argument.AssociatedParameter?.IsNullable ?? argument.IsSetNullable;
+                Assert.True(schemaNullable == argumentNullable, $"{where}: optional must be nullable and only then");
+
+                bool hasRange = (argument.AssociatedParameter?.AttributeProvider?.GetCustomAttributes(true) ?? [])
+                    .OfType<RangeAttribute>().Any();
+                Assert.True(hasRange == property.Value.TryGetProperty("minimum", out _), $"{where}: minimum");
+                Assert.True(hasRange == property.Value.TryGetProperty("maximum", out _), $"{where}: maximum");
+            }
         }
+    }
+
+    [Fact]
+    public void ModesAndChoicesAreWords()
+    {
+        AiToolInfo scores = Tools.Single(tool => tool.Name == "get_user_scores");
+
+        object? parsed = AiToolArguments.Parse(scores.ArgumentsType,
+            BinaryData.FromString("""{"user":"mrekk","type":"recent","mode":"catch","limit":3}"""), out string? problem);
+
+        Assert.Null(problem);
+        Assert.Equal(new GetUserScoresArgs("mrekk", UserScoreType.Recent, Playmode.Catch, 3), parsed);
+        Assert.Contains("""["osu","taiko","catch","mania",null]""", scores.Schema);
+    }
+
+    [Theory]
+    [InlineData("get_user_scores", """{"user":"mrekk","type":"best","mode":null,"limit":11}""", "limit must be from 1 to 10")]
+    [InlineData("get_user_scores", """{"user":"mrekk","type":"best","mode":2,"limit":5}""", "$.mode")]
+    [InlineData("get_user_scores", """{"user":"mrekk","type":"top","mode":null,"limit":5}""", "$.type")]
+    [InlineData("get_user_scores", """{"user":"mrekk","type":"best","limit":5}""", "mode")]
+    [InlineData("get_user_scores", """{"user":"mrekk","type":"best","mode":null,"limit":5,"extra":1}""", "extra")]
+    [InlineData("get_beatmapset", """{"beatmapset_id":null,"beatmap_id":null}""", "give a beatmapset_id or a beatmap_id")]
+    [InlineData("search_beatmaps", """{"query":"","mode":"osu","min_stars":6,"max_stars":5,"max_length_seconds":null,"min_bpm":null,"max_bpm":null,"status":"ranked","sort":"popular","limit":3}""", "min_stars is above max_stars")]
+    [InlineData("react", """{"emoji":"x"}""", "emoji must be one of")]
+    [InlineData("get_news_post", """{"slug":"a b"}""", "not a news slug")]
+    public void WrongArgumentsSayWhatIsWrong(string toolName, string json, string expected)
+    {
+        AiToolInfo tool = Tools.Single(t => t.Name == toolName);
+
+        object? parsed = AiToolArguments.Parse(tool.ArgumentsType, BinaryData.FromString(json), out string? problem);
+
+        Assert.Null(parsed);
+        Assert.Contains(expected, problem);
+    }
+
+    [Fact]
+    public async Task TheToolboxTellsWrongArgumentsFromAFailedRequest()
+    {
+        var toolbox = new AiToolbox([new EchoTool()], NullLogger<AiToolbox>.Instance);
+
+        Assert.Equal("""{"echo":"hihi"}""", await Run("""{"text":"hi","times":2}"""));
+        Assert.StartsWith("""{"error":"invalid arguments: times must be from 1 to 3""", await Run("""{"text":"hi","times":9}"""));
+        Assert.Equal("""{"error":"the osu! request failed"}""", await Run("""{"text":"fail","times":1}"""));
+        Assert.Equal("""{"error":"unknown tool nope"}""",
+            await toolbox.ExecuteAsync("nope", BinaryData.FromString("{}"), GroupContext, CancellationToken.None));
+        Assert.Contains(OpenAiModel.ToFunctionTools(toolbox.Definitions).Cast<FunctionTool>(), tool => tool.FunctionName == "echo" && tool.StrictModeEnabled == true);
+
+        Task<string> Run(string json) =>
+            toolbox.ExecuteAsync("echo", BinaryData.FromString(json), GroupContext, CancellationToken.None);
+    }
+
+    [Fact]
+    public void ThePromptNamesOnlyToolsThatExist()
+    {
+        string prompt = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "developer-prompt.txt"));
+        HashSet<string> names = Tools.Select(tool => tool.Name).ToHashSet();
+
+        string[] mentioned = Regex.Matches(prompt, @"\b(?:get|search|calculate)_[a-z_]+\b")
+            .Select(match => match.Value)
+            .Distinct()
+            .ToArray();
+
+        Assert.NotEmpty(mentioned);
+        Assert.All(mentioned, name => Assert.Contains(name, names));
+        // Every tool is explained to Sonya somewhere in her instructions.
+        Assert.All(names, name => Assert.Matches($@"\b{name}\b", prompt));
     }
 
     [Fact]
@@ -98,7 +206,7 @@ public sealed class AiToolsTests
     [InlineData("/pt-br/People/Tournament_Committee", "People/Tournament_Committee")]
     [InlineData("Skinning", "Skinning")]
     public void WikiPathsAreTakenFromLinks(string input, string expected) =>
-        Assert.Equal(expected, AiToolbox.WikiPath(input));
+        Assert.Equal(expected, Wiki.PagePath(input));
 
     [Fact]
     public void CommandGuideDocumentsEveryPublicCommandAndNoHiddenOne()
@@ -119,4 +227,15 @@ public sealed class AiToolsTests
         foreach (string hidden in UndocumentedCommands)
             Assert.DoesNotMatch($@"(?<![\w/]){System.Text.RegularExpressions.Regex.Escape(hidden)}(?![\w])", guide);
     }
+}
+
+public sealed record EchoArgs(string Text, [Range(1, 3)] int Times);
+
+[AiTool("echo", "Repeats the text; fails on 'fail'.")]
+public sealed class EchoTool : AiTool<EchoArgs>
+{
+    protected override Task<object> RunAsync(EchoArgs args, AiToolContext context, CancellationToken cancellationToken) =>
+        args.Text == "fail"
+            ? throw new HttpRequestException("osu! is down")
+            : Task.FromResult<object>(new { Echo = string.Concat(Enumerable.Repeat(args.Text, args.Times)) });
 }

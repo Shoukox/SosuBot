@@ -1,5 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
-using SosuBot.Database;
+using SosuBot.Beatmaps;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
@@ -12,12 +12,11 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class RandomBeatmapCommand(
-    BeatmapsService beatmapsService,
-    RateLimiterFactory rateLimiterFactory) : CommandBase<Message>
+public sealed class RandomBeatmapCommand(BeatmapLookup beatmapLookup, BeatmapsService beatmapsService) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/rnd"];
     public static readonly string Description = "случайная карта osu! по режиму";
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
     public override async Task ExecuteAsync()
     {
@@ -28,45 +27,34 @@ public sealed class RandomBeatmapCommand(
 
         if (parameters.Length > 1)
         {
-            await Context.Update.ReplyAsync(Context.BotClient,
-                $"{language.error_argsLength}\n{language.randomBeatmap_usage}");
+            await Context.Reply.SendAsync($"{language.error_argsLength}\n{language.randomBeatmap_usage}");
             return;
         }
 
         Playmode playmode = Playmode.Osu;
         if (parameters.Length == 1)
         {
-            string? ruleset = parameters[0].ParseToRuleset();
+            Playmode? ruleset = Modes.Parse(parameters[0]);
             if (ruleset is null)
             {
-                await Context.Update.ReplyAsync(Context.BotClient, language.error_modeIncorrect);
+                await Context.Reply.SendAsync(language.error_modeIncorrect);
                 return;
             }
 
-            playmode = ruleset.ParseRulesetToPlaymode();
-        }
-
-        TokenBucketRateLimiter rateLimiter = rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        long rateLimitKey = Context.Update.From?.Id ?? Context.Update.Chat.Id;
-        if (!await rateLimiter.IsAllowedAsync(rateLimitKey.ToString(CultureInfo.InvariantCulture)))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
+            playmode = ruleset.Value;
         }
 
         int? beatmapId = await beatmapsService.GetRandomCachedBeatmapIdAsync(playmode, Context.CancellationToken);
         if (beatmapId is null)
         {
-            await Context.Update.ReplyAsync(Context.BotClient,
-                LocalizationMessageHelper.RandomBeatmapNoCachedBeatmaps(language, playmode.ToGamemode()));
+            await Context.Reply.SendAsync(LocalizationMessageHelper.RandomBeatmapNoCachedBeatmaps(language, playmode.ToGamemode()));
             return;
         }
 
-        BotContext database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        TelegramChat? chat = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
-        if (chat is not null) chat.LastBeatmapId = beatmapId;
+        await beatmapLookup
+            .RememberAsync(Context.Update.Chat.Id, beatmapId.Value, Context.CancellationToken);
 
-        await Context.Update.ReplyAsync(Context.BotClient, $"{OsuConstants.BaseBeatmapUrl}{beatmapId}",
+        await Context.Reply.SendAsync($"{OsuConstants.BaseBeatmapUrl}{beatmapId}",
             linkPreviewEnabled: true);
     }
 }

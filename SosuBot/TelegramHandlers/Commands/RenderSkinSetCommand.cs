@@ -12,21 +12,13 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class RenderSkinSetCommand : CommandBase<Message>
+public sealed class RenderSkinSetCommand(ReplayRenderService replayRenderService, BotContext database) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/setskin"];
     public static readonly string Description = "установить скин для рендера";
-    private ReplayRenderService _replayRenderService = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _replayRenderService = Context.ServiceProvider.GetRequiredService<ReplayRenderService>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
+    private readonly ReplayRenderService _replayRenderService = replayRenderService;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -34,54 +26,32 @@ public sealed class RenderSkinSetCommand : CommandBase<Message>
         if ((Context.Update.ReplyToMessage == null || Context.Update.ReplyToMessage.Document == null ||
             Context.Update.ReplyToMessage?.Document.FileName?[^4..] != ".osk") && (Context.Update.Document == null || Context.Update.Document.FileName?[^4..] != ".osk"))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.render_skin_replyToOskFile);
+            await Context.Reply.SendAsync(language.render_skin_replyToOskFile);
             return;
         }
 
         if (Context.Update.ReplyToMessage?.Document?.FileSize >= 157286400)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.render_skin_maxSize);
+            await Context.Reply.SendAsync(language.render_skin_maxSize);
             return;
         }
 
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
-
-
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
 
         OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_userNotSetHimself);
+            await Context.Reply.SendAsync(language.error_userNotSetHimself);
             return;
         }
 
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
-        // Fake 500ms wait
-        await Task.Delay(500);
-
-        Stream skinStream = new MemoryStream();
-        TGFile tgfile;
-        string fileName;
-        if (Context.Update.Document != null && Context.Update.Document.FileName![^4..] == ".osk")
-        {
-            tgfile = await Context.BotClient.GetFile(Context.Update.Document!.FileId);
-            fileName = Context.Update.Document!.FileName!;
-        }
-        else
-        {
-            tgfile = await Context.BotClient.GetFile(Context.Update.ReplyToMessage!.Document!.FileId);
-            fileName = Context.Update.ReplyToMessage!.Document!.FileName!;
-        }
-
-        await Context.BotClient.DownloadFileConsideringLocalServer(tgfile, skinStream);
-        skinStream.Position = 0;
+        Document skin = Context.Update.Document is { FileName: { } sentName } sent && sentName.EndsWith(".osk")
+            ? sent
+            : Context.Update.ReplyToMessage!.Document!;
+        string fileName = skin.FileName!;
+        await using MemoryStream skinStream = await Context.BotClient.DownloadDocumentAsync(skin, Context.CancellationToken);
         
         fileName = Regex.Replace(fileName, @"\s+", " ");
 
@@ -91,14 +61,12 @@ public sealed class RenderSkinSetCommand : CommandBase<Message>
         ReplayRenderService.SkinUploadResponse? skinUploadResponse = await _replayRenderService.UploadSkin(skinStream, asciiSkinName);
         if (skinUploadResponse is null)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.render_skin_uploadError);
+            await Context.Reply.SendAsync(language.render_skin_uploadError);
             return;
         }
 
-        await waitMessage.EditAsync(Context.BotClient, language.render_skin_uploadSuccess);
+        await Context.Reply.SendAsync(language.render_skin_uploadSuccess);
         osuUserInDatabase.RenderSettings.SkinName = asciiSkinName;
     }
 }
-
-
 

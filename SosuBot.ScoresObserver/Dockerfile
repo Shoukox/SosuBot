@@ -13,6 +13,7 @@ WORKDIR /src
 COPY ["Directory.Build.props", "./"]
 COPY ["SosuBot.ScoresObserver/SosuBot.ScoresObserver.csproj", "SosuBot.ScoresObserver/"]
 COPY ["SosuBot.Database/SosuBot.Database.csproj", "SosuBot.Database/"]
+COPY ["SosuBot.Shared/SosuBot.Shared.csproj", "SosuBot.Shared/"]
 RUN dotnet restore "./SosuBot.ScoresObserver/SosuBot.ScoresObserver.csproj"
 COPY . .
 WORKDIR "/src/SosuBot.ScoresObserver"

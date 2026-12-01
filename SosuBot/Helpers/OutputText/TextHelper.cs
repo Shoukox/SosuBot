@@ -30,31 +30,6 @@ public static class TextHelper
         return result;
     }
 
-    public static Playmode? GetPlaymodeFromParameters(string[] parameters, out string[] parametersWithoutPlaymode)
-    {
-        var playmodeParameter = parameters.Where(m => m.Length == 1 && char.IsAsciiLetter(m[0])).FirstOrDefault();
-        if (playmodeParameter == null)
-        {
-            parametersWithoutPlaymode = parameters;
-            return null;
-        }
-
-        Playmode? playmode = playmodeParameter[0] switch
-        {
-            't' or 'T' => Playmode.Taiko,
-            'c' or 'C' => Playmode.Catch,
-            'm' or 'M' => Playmode.Mania,
-            'o' => Playmode.Osu,
-            _ => null
-        };
-        if (playmode != null)
-        {
-            parametersWithoutPlaymode = parameters.Where(m => m != playmodeParameter).ToArray();
-        }
-        else parametersWithoutPlaymode = parameters;
-        return playmode;
-    }
-
     public static Stream TextToStream(string text)
     {
         var buffer = Encoding.Default.GetBytes(text);

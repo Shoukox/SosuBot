@@ -41,11 +41,18 @@ internal static class CardDrawing
     public static Stream OpenResource(string path)
     {
         Assembly assembly = typeof(CardDrawing).Assembly;
-        string suffix = path.Replace('/', '.');
+        string suffix = path.Replace('/', '.').Replace('\\', '.');
         string? name = assembly.GetManifestResourceNames()
             .FirstOrDefault(resource => resource.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
         return (name is null ? null : assembly.GetManifestResourceStream(name))
                ?? throw new FileNotFoundException($"Embedded resource '{path}' was not found.", path);
+    }
+
+    /// <summary>An image embedded in the graphics assembly, such as a card asset.</summary>
+    public static Image<Rgba32> LoadResource(string path)
+    {
+        using Stream resource = OpenResource(path);
+        return SafeImageDecoding.Load(resource);
     }
 
     /// <summary>
@@ -147,9 +154,22 @@ internal static class CardDrawing
             (byte)(pixel.B + (255 - pixel.B) * amount));
     }
 
-    public static string Number(double value, string format) => value.ToString(format, CultureInfo.InvariantCulture);
-
-    public static string Pp(double? pp) => pp is { } value && double.IsFinite(value) ? Number(value, "0.00") : "—";
+    /// <summary>
+    /// The grade as players see it (<see cref="ScoreFormat.Grade" />) and its colour, from the rank the osu! API writes
+    /// (XH, X, SH, S, A … F).
+    /// </summary>
+    public static (string Text, Color Color) GradeWithColor(string? rank) => (ScoreFormat.Grade(rank), rank?.Trim().ToUpperInvariant() switch
+    {
+        "XH" => Color.ParseHex("E6EEF5"),
+        "X" => Color.ParseHex("FFD95E"),
+        "SH" => Color.ParseHex("C9D6E0"),
+        "S" => Color.ParseHex("FFC83D"),
+        "A" => Color.ParseHex("6EDB7C"),
+        "B" => Color.ParseHex("6FB8FF"),
+        "C" => Color.ParseHex("FF9A4D"),
+        "D" => Color.ParseHex("FF6B6B"),
+        _ => Color.ParseHex("B07CFF")
+    });
 
     /// <summary>The first frame of an image; <c>null</c> when it is missing or unreadable.</summary>
     public static Image<Rgba32>? TryLoad(byte[]? bytes)

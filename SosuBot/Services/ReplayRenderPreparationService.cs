@@ -3,11 +3,12 @@ using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Beatmaps.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
-using OsuParsers.Replays;
+using SosuBot.Beatmaps;
 using SosuBot.Database.Database.Models;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
+using SosuBot.Replays;
 using SosuBot.Helpers.OutputText;
 using Telegram.Bot;
 using Telegram.Bot.Types;
@@ -54,6 +55,12 @@ public sealed class ReplayRenderPreparationService(
             Document? document = message.ReplyToMessage?.Document ?? message.Document;
             if (document is not null)
             {
+                // Replays are small; a big file is not one, and is not worth downloading.
+                if (document.FileSize > ReplayFile.MaximumBytes)
+                    return ReplayRenderPreparationResult.FailureResult(
+                        ReplayRenderPreparationFailure.InvalidReplay,
+                        scoreLink);
+
                 replayStream = await DownloadTelegramDocumentAsync(botClient, document, cancellationToken);
             }
             else if (OsuHelper.ParseOsuScoreLink(sourceCandidates, out scoreId) is { } parsedScoreLink &&
@@ -83,15 +90,13 @@ public sealed class ReplayRenderPreparationService(
                     replayStream = await DownloadScoreReplayAsync(scoreId.Value, cancellationToken);
                 }
             }
-            else if (OsuHelper.ParseOsuBeatmapLink(
-                         sourceCandidates,
-                         out int? beatmapsetId,
-                         out int? beatmapId) is not null)
+            else if (BeatmapLink.FirstIn(sourceCandidates) is { } beatmapLink)
             {
                 // A beatmap link is an autoplay request even without the explicit
                 // "auto" argument.
                 autoRequested = true;
-                beatmapId ??= await ResolveBeatmapIdFromSetAsync(beatmapsetId, cancellationToken);
+                int? beatmapId = beatmapLink.BeatmapId ??
+                                 await ResolveBeatmapIdFromSetAsync(beatmapLink, cancellationToken);
                 autoBeatmap = await GetBeatmapAsync(beatmapId, cancellationToken);
             }
         }
@@ -237,35 +242,29 @@ public sealed class ReplayRenderPreparationService(
         RenderSettings userSettings,
         CancellationToken cancellationToken)
     {
-        Replay? replayInfo = null;
+        ReplayFile? replayInfo = null;
         if (replayStream is not null)
         {
+            // The renderer gets the original stream; the reader works on a copy.
+            ReplayReadResult read = ReplayFile.Read(replayStream.ToArray());
             replayStream.Position = 0;
-            try
+            if (read.Replay is null)
             {
-                // ReplayDecoder disposes the stream it receives. Decode a copy so
-                // that the original stream can still be passed to the renderer.
-                // The copy gets whole-millisecond life bar times: OsuParsers fails on lazer's decimal ones.
-                using MemoryStream decoderStream = new(
-                    ReplayFileCompatibility.NormalizeLifeBar(replayStream.ToArray()), writable: false);
-                replayInfo = OsuParsers.Decoders.ReplayDecoder.Decode(decoderStream);
-                replayStream.Position = 0;
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                logger.LogWarning(exception, "The replay file is invalid or corrupted");
+                logger.LogWarning(read.Exception, "The replay file is invalid or corrupted: {Problem}", read.Problem);
                 replayStream.Dispose();
                 return ReplayRenderPreparationResult.FailureResult(
                     ReplayRenderPreparationFailure.InvalidReplay,
                     scoreLink);
             }
 
+            replayInfo = read.Replay;
+
             if (autoRequested)
             {
                 try
                 {
                     LookupBeatmapResponse lookupResponse = await osuApi.Beatmaps.LookupBeatmap(
-                        new() { Checksum = replayInfo.BeatmapMD5Hash });
+                        new() { Checksum = replayInfo.BeatmapChecksum });
                     autoBeatmap = lookupResponse.BeatmapExtended;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -292,8 +291,7 @@ public sealed class ReplayRenderPreparationService(
                 scoreLink);
         }
 
-        bool isRulesetNotStd = replayInfo is not null &&
-                               replayInfo.Ruleset != OsuParsers.Enums.Ruleset.Standard;
+        bool isRulesetNotStd = replayInfo is not null && replayInfo.Mode != Playmode.Osu;
         bool useExperimentalRenderer = userSettings.UseExperimentalRenderer ||
                                         isRulesetNotStd ||
                                         autoRequested;
@@ -324,9 +322,7 @@ public sealed class ReplayRenderPreparationService(
 
         int lengthInSeconds = autoRequested
             ? autoBeatmap!.TotalLength ?? 0
-            : replayInfo?.ReplayFrames.Any() == true
-                ? replayInfo.ReplayFrames.Max(frame => frame.Time) / 1000
-                : 0;
+            : (int)(replayInfo?.Length.TotalSeconds ?? 0);
         if (lengthInSeconds > (useExperimentalRenderer ? 20 : 30) * 60)
         {
             replayStream?.Dispose();
@@ -352,20 +348,7 @@ public sealed class ReplayRenderPreparationService(
         Document document,
         CancellationToken cancellationToken)
     {
-        TGFile telegramFile = await botClient.GetFile(document.FileId);
-        MemoryStream replayStream = new();
-        try
-        {
-            await botClient.DownloadFileConsideringLocalServer(telegramFile, replayStream);
-            replayStream.Position = 0;
-            cancellationToken.ThrowIfCancellationRequested();
-            return replayStream;
-        }
-        catch
-        {
-            replayStream.Dispose();
-            throw;
-        }
+        return await botClient.DownloadDocumentAsync(document, cancellationToken);
     }
 
     private async Task<MemoryStream> DownloadScoreReplayAsync(
@@ -399,15 +382,14 @@ public sealed class ReplayRenderPreparationService(
     }
 
     private async Task<int?> ResolveBeatmapIdFromSetAsync(
-        int? beatmapsetId,
+        BeatmapLink link,
         CancellationToken cancellationToken)
     {
-        if (beatmapsetId is null)
+        if (link.BeatmapsetId is not { } beatmapsetId)
             return null;
 
-        BeatmapsetExtended? beatmapset = await osuApi.Beatmapsets.GetBeatmapset(beatmapsetId.Value,
-            cancellationToken);
-        return beatmapset?.Beatmaps?.FirstOrDefault(beatmap => beatmap.Id is not null)?.Id;
+        BeatmapsetExtended? beatmapset = await osuApi.Beatmapsets.GetBeatmapset(beatmapsetId, cancellationToken);
+        return beatmapset is null ? null : BeatmapLookup.PickDifficulty(beatmapset, link.Mode);
     }
 
     private static bool IsModParameter(string parameter) =>
@@ -427,18 +409,7 @@ public sealed class ReplayRenderPreparationService(
     }
 
     private static Playmode GetPlaymode(BeatmapExtended beatmap) =>
-        beatmap.Mode?.ToLowerInvariant() switch
-        {
-            "osu" => Playmode.Osu,
-            "taiko" => Playmode.Taiko,
-            "fruits" or "catch" => Playmode.Catch,
-            "mania" => Playmode.Mania,
-            _ when beatmap.ModeInt is 0 => Playmode.Osu,
-            _ when beatmap.ModeInt is 1 => Playmode.Taiko,
-            _ when beatmap.ModeInt is 2 => Playmode.Catch,
-            _ when beatmap.ModeInt is 3 => Playmode.Mania,
-            _ => throw new InvalidOperationException("The beatmap mode is unknown.")
-        };
+        Modes.FromOsu(beatmap.Mode, beatmap.ModeInt) ?? throw new InvalidOperationException("The beatmap mode is unknown.");
 
     private static bool TryParseAutoMods(
         IEnumerable<string> modParameters,
@@ -494,7 +465,7 @@ public sealed record ReplayRenderPreparationResult(
 
 public sealed class PreparedReplay(
     MemoryStream? replayStream,
-    Replay? replayInfo,
+    ReplayFile? replayInfo,
     BeatmapExtended? autoBeatmap,
     bool autoRequested,
     bool isRulesetNotStd,
@@ -504,7 +475,7 @@ public sealed class PreparedReplay(
     int lengthInSeconds) : IDisposable
 {
     public MemoryStream? ReplayStream { get; } = replayStream;
-    public Replay? ReplayInfo { get; } = replayInfo;
+    public ReplayFile? ReplayInfo { get; } = replayInfo;
     public BeatmapExtended? AutoBeatmap { get; } = autoBeatmap;
     public bool AutoRequested { get; } = autoRequested;
     public bool IsRulesetNotStd { get; } = isRulesetNotStd;

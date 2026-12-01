@@ -8,6 +8,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SosuBot.Graphics.Models;
 using static SosuBot.Graphics.CardDrawing;
+using static SosuBot.Graphics.ScoreFormat;
 
 namespace SosuBot.Graphics;
 

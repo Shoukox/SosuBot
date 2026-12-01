@@ -14,21 +14,14 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace SosuBot.TelegramHandlers.Callbacks;
 
-public class RenderSettingsCallback() : CommandBase<CallbackQuery>
+public class RenderSettingsCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "rs";
-    private ReplayRenderService _replayRenderService = null!;
-    private BotContext _database = null!;
+    private readonly ReplayRenderService _replayRenderService = replayRenderService;
+    private readonly BotContext _database = database;
 
     private long _chatId;
     private OsuUser _osuUser = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _replayRenderService = Context.ServiceProvider.GetRequiredService<ReplayRenderService>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
 
     public override async Task ExecuteAsync()
     {
@@ -44,14 +37,14 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         _chatId = Context.Update.Message!.Chat.Id;
         if (_chatId != Context.Update.From.Id)
         {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
         OsuUser? osuUser = await _database.OsuUsers.FindAsync(_chatId);
         if (osuUser == null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.error_userNotSetHimself);
+            await Context.Reply.AnswerAsync(language.error_userNotSetHimself);
             return;
         }
         _osuUser = osuUser;
@@ -108,177 +101,71 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, language.render_settings_title, replyMarkup: OsuHelper.GetRenderSettingsMarkup(_osuUser.RenderSettings, language));
     }
 
-    async Task GeneralVolume()
+    Task GeneralVolume() => PercentMenu("set-general-volume", _osuUser.RenderSettings.GeneralVolume, 0.1,
+        Context.GetLocalization().render_settings_generalVolume);
+
+    Task SetGeneralVolume(string? settingValue)
     {
-        double usersGeneralVolume = _osuUser.RenderSettings.GeneralVolume;
-        string[] percentage = ["10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"];
-        int index = (int)Math.Round(usersGeneralVolume / 0.1) - 1;
-        percentage[index] = Emojis.CheckMarkEmoji + percentage[index];
-
-        var ikm = new InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[0], $"rs set-general-volume 0.1"),
-                    InlineKeyboardButton.WithCallbackData(percentage[1], $"rs set-general-volume 0.2"),
-                    InlineKeyboardButton.WithCallbackData(percentage[2], $"rs set-general-volume 0.3"),
-                    InlineKeyboardButton.WithCallbackData(percentage[3], $"rs set-general-volume 0.4"),
-                    InlineKeyboardButton.WithCallbackData(percentage[4], $"rs set-general-volume 0.5"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[5], $"rs set-general-volume 0.6"),
-                    InlineKeyboardButton.WithCallbackData(percentage[6], $"rs set-general-volume 0.7"),
-                    InlineKeyboardButton.WithCallbackData(percentage[7], $"rs set-general-volume 0.8"),
-                    InlineKeyboardButton.WithCallbackData(percentage[8], $"rs set-general-volume 0.9"),
-                    InlineKeyboardButton.WithCallbackData(percentage[9], $"rs set-general-volume 1.0"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(Context.GetLocalization().common_back, $"rs home"),
-                ],
-            ]
-        );
-
-        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, Context.GetLocalization().render_settings_generalVolume, replyMarkup: ikm);
+        _osuUser.RenderSettings.GeneralVolume = ParseShare(settingValue);
+        return GeneralVolume();
     }
 
-    async Task SetGeneralVolume(string? settingValue)
-    {
-        if (settingValue is null) throw new NullReferenceException();
+    Task MusicVolume() => PercentMenu("set-music-volume", _osuUser.RenderSettings.MusicVolume, 0.1,
+        Context.GetLocalization().render_settings_musicVolume);
 
-        _osuUser.RenderSettings.GeneralVolume = double.Parse(settingValue, CultureInfo.InvariantCulture);
-        await GeneralVolume();
+    Task SetMusicVolume(string? settingValue)
+    {
+        _osuUser.RenderSettings.MusicVolume = ParseShare(settingValue);
+        return MusicVolume();
     }
 
-    async Task MusicVolume()
+    Task EffectsVolume() => PercentMenu("set-effects-volume", _osuUser.RenderSettings.SampleVolume, 0.1,
+        Context.GetLocalization().render_settings_effectsVolume);
+
+    Task SetEffectsVolume(string? settingValue)
     {
-        double usersMusicVolume = _osuUser.RenderSettings.MusicVolume;
-        string[] percentage = ["10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"];
-        int index = (int)Math.Round(usersMusicVolume / 0.1) - 1;
-        percentage[index] = Emojis.CheckMarkEmoji + percentage[index];
-
-        var ikm = new InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[0], $"rs set-music-volume 0.1"),
-                    InlineKeyboardButton.WithCallbackData(percentage[1], $"rs set-music-volume 0.2"),
-                    InlineKeyboardButton.WithCallbackData(percentage[2], $"rs set-music-volume 0.3"),
-                    InlineKeyboardButton.WithCallbackData(percentage[3], $"rs set-music-volume 0.4"),
-                    InlineKeyboardButton.WithCallbackData(percentage[4], $"rs set-music-volume 0.5"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[5], $"rs set-music-volume 0.6"),
-                    InlineKeyboardButton.WithCallbackData(percentage[6], $"rs set-music-volume 0.7"),
-                    InlineKeyboardButton.WithCallbackData(percentage[7], $"rs set-music-volume 0.8"),
-                    InlineKeyboardButton.WithCallbackData(percentage[8], $"rs set-music-volume 0.9"),
-                    InlineKeyboardButton.WithCallbackData(percentage[9], $"rs set-music-volume 1.0"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(Context.GetLocalization().common_back, $"rs home"),
-                ],
-            ]
-        );
-
-        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, Context.GetLocalization().render_settings_musicVolume, replyMarkup: ikm);
+        _osuUser.RenderSettings.SampleVolume = ParseShare(settingValue);
+        return EffectsVolume();
     }
 
-    async Task SetMusicVolume(string? settingValue)
-    {
-        if (settingValue is null) throw new NullReferenceException();
+    Task BackgroundDim() => PercentMenu("set-background", _osuUser.RenderSettings.BackgroundDim, 0.05,
+        Context.GetLocalization().render_settings_backgroundDim);
 
-        _osuUser.RenderSettings.MusicVolume = double.Parse(settingValue, CultureInfo.InvariantCulture);
-        await MusicVolume();
+    Task SetBackgroundDim(string? settingValue)
+    {
+        _osuUser.RenderSettings.BackgroundDim = ParseShare(settingValue);
+        return BackgroundDim();
     }
 
-    async Task EffectsVolume()
+    /// <summary>
+    /// The menu of one percentage setting: every <paramref name="step" /> from it up to 100%, five a row, the current
+    /// value ticked, and «back». A button sends <c>rs {setter} {share}</c>.
+    /// </summary>
+    private async Task PercentMenu(string setter, double current, double step, string title)
     {
-        double usersEffectsVolume = _osuUser.RenderSettings.SampleVolume;
-        string[] percentage = ["10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%"];
-        int index = (int)Math.Round(usersEffectsVolume / 0.1) - 1;
-        percentage[index] = Emojis.CheckMarkEmoji + percentage[index];
+        int count = (int)Math.Round(1 / step);
+        int currentIndex = (int)Math.Round(current / step) - 1;
+        InlineKeyboardButton[][] rows = Enumerable.Range(0, count)
+            .Select(i =>
+            {
+                double share = Math.Round((i + 1) * step, 2);
+                string label = (i == currentIndex ? Emojis.CheckMarkEmoji : "") +
+                               (share * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
+                return InlineKeyboardButton.WithCallbackData(label,
+                    $"{Command} {setter} {share.ToString(CultureInfo.InvariantCulture)}");
+            })
+            .Chunk(5)
+            .Append([InlineKeyboardButton.WithCallbackData(Context.GetLocalization().common_back, $"{Command} home")])
+            .ToArray();
 
-        var ikm = new InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[0], $"rs set-effects-volume 0.1"),
-                    InlineKeyboardButton.WithCallbackData(percentage[1], $"rs set-effects-volume 0.2"),
-                    InlineKeyboardButton.WithCallbackData(percentage[2], $"rs set-effects-volume 0.3"),
-                    InlineKeyboardButton.WithCallbackData(percentage[3], $"rs set-effects-volume 0.4"),
-                    InlineKeyboardButton.WithCallbackData(percentage[4], $"rs set-effects-volume 0.5"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[5], $"rs set-effects-volume 0.6"),
-                    InlineKeyboardButton.WithCallbackData(percentage[6], $"rs set-effects-volume 0.7"),
-                    InlineKeyboardButton.WithCallbackData(percentage[7], $"rs set-effects-volume 0.8"),
-                    InlineKeyboardButton.WithCallbackData(percentage[8], $"rs set-effects-volume 0.9"),
-                    InlineKeyboardButton.WithCallbackData(percentage[9], $"rs set-effects-volume 1.0"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(Context.GetLocalization().common_back, $"rs home"),
-                ],
-            ]
-        );
-        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, Context.GetLocalization().render_settings_effectsVolume, replyMarkup: ikm);
+        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, title,
+            replyMarkup: new InlineKeyboardMarkup(rows));
     }
 
-    async Task SetEffectsVolume(string? settingValue)
-    {
-        if (settingValue is null) throw new NullReferenceException();
-
-        _osuUser.RenderSettings.SampleVolume = double.Parse(settingValue, CultureInfo.InvariantCulture);
-        await EffectsVolume();
-    }
-
-    async Task BackgroundDim()
-    {
-        double usersBackgroundDim = _osuUser.RenderSettings.BackgroundDim;
-        string[] percentage = Enumerable.Range(1, 20).Select(m => $"{m * 5}%").ToArray();
-        int index = (int)Math.Round(usersBackgroundDim / 0.05) - 1;
-        percentage[index] = Emojis.CheckMarkEmoji + percentage[index];
-
-        var ikm = new InlineKeyboardMarkup(
-            [
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[0], $"rs set-background 0.05"),
-                    InlineKeyboardButton.WithCallbackData(percentage[1], $"rs set-background 0.10"),
-                    InlineKeyboardButton.WithCallbackData(percentage[2], $"rs set-background 0.15"),
-                    InlineKeyboardButton.WithCallbackData(percentage[3], $"rs set-background 0.20"),
-                    InlineKeyboardButton.WithCallbackData(percentage[4], $"rs set-background 0.25"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[5], $"rs set-background 0.30"),
-                    InlineKeyboardButton.WithCallbackData(percentage[6], $"rs set-background 0.35"),
-                    InlineKeyboardButton.WithCallbackData(percentage[7], $"rs set-background 0.40"),
-                    InlineKeyboardButton.WithCallbackData(percentage[8], $"rs set-background 0.45"),
-                    InlineKeyboardButton.WithCallbackData(percentage[9], $"rs set-background 0.50"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[10], $"rs set-background 0.55"),
-                    InlineKeyboardButton.WithCallbackData(percentage[11], $"rs set-background 0.60"),
-                    InlineKeyboardButton.WithCallbackData(percentage[12], $"rs set-background 0.65"),
-                    InlineKeyboardButton.WithCallbackData(percentage[13], $"rs set-background 0.70"),
-                    InlineKeyboardButton.WithCallbackData(percentage[14], $"rs set-background 0.75"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(percentage[15], $"rs set-background 0.80"),
-                    InlineKeyboardButton.WithCallbackData(percentage[16], $"rs set-background 0.85"),
-                    InlineKeyboardButton.WithCallbackData(percentage[17], $"rs set-background 0.90"),
-                    InlineKeyboardButton.WithCallbackData(percentage[18], $"rs set-background 0.95"),
-                    InlineKeyboardButton.WithCallbackData(percentage[19], $"rs set-background 1.0"),
-                ],
-                [
-                    InlineKeyboardButton.WithCallbackData(Context.GetLocalization().common_back, $"rs home"),
-                ],
-            ]
-        );
-        await Context.BotClient.EditMessageText(_chatId, Context.Update.Message!.Id, Context.GetLocalization().render_settings_backgroundDim, replyMarkup: ikm);
-    }
-
-    async Task SetBackgroundDim(string? settingValue)
-    {
-        if (settingValue is null) throw new NullReferenceException();
-
-        _osuUser.RenderSettings.BackgroundDim = double.Parse(settingValue, CultureInfo.InvariantCulture);
-        await BackgroundDim();
-    }
+    /// <summary>A share from a percentage button, within 0–1.</summary>
+    private static double ParseShare(string? settingValue) =>
+        Math.Clamp(double.Parse(settingValue ?? throw new ArgumentNullException(nameof(settingValue)),
+            CultureInfo.InvariantCulture), 0, 1);
 
     async Task SkipIntro()
     {
@@ -292,7 +179,7 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         int.TryParse(settingValue, out int page);
         if (page <= 0)
         {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
@@ -303,7 +190,7 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         }
         catch (HttpRequestException ex) when (ex.InnerException is SocketException socketException && socketException.ErrorCode == 10061)
         {
-            await Context.Update.AnswerAsync(Context.BotClient, Context.GetLocalization().render_settings_serverOfflineUseSetSkin);
+            await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_serverOfflineUseSetSkin);
             return;
         }
 
@@ -312,7 +199,7 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         availableSkins = availableSkins.Skip((page - 1) * 7).Take(7).ToList();
         if (availableSkins.ToList().Count == 0)
         {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
@@ -346,7 +233,7 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
 
     async Task SetCustomSkin(string? settingData)
     {
-        await Context.Update.AnswerAsync(Context.BotClient, Context.GetLocalization().render_settings_useSetSkin);
+        await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_useSetSkin);
     }
 
     async Task HitErrorMeter()
@@ -441,12 +328,12 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
 
     async Task ScrollSpeed()
     {
-        await Context.Update.AnswerAsync(Context.BotClient, Context.GetLocalization().render_settings_useScrollSpeed, showAlert: true);
+        await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_useScrollSpeed, showAlert: true);
     }
 
     async Task CursorSize()
     {
-        await Context.Update.AnswerAsync(Context.BotClient, Context.GetLocalization().render_settings_useCursorChange, showAlert: true);
+        await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_useCursorChange, showAlert: true);
     }
     async Task ScrollDirection()
     {
@@ -454,6 +341,4 @@ public class RenderSettingsCallback() : CommandBase<CallbackQuery>
         await Home();
     }
 }
-
-
 

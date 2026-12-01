@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using SosuBot.Database;
 using SosuBot.Database.Database.Models;
 using SosuBot.Database.Models;
@@ -11,45 +10,29 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class ReplayRenderCommand : CommandBase<Message>
+public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparationService, ReplayRenderWorkflowService workflowService, ReplayRenderPresentationService presentationService, RateLimiterFactory rateLimiterFactory, BotContext database) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/render"];
     public static readonly string Description = "отрендерить osu! реплей";
-    private ReplayRenderPreparationService _preparationService = null!;
-    private ReplayRenderWorkflowService _workflowService = null!;
-    private ReplayRenderPresentationService _presentationService = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _preparationService = Context.ServiceProvider.GetRequiredService<ReplayRenderPreparationService>();
-        _workflowService = Context.ServiceProvider.GetRequiredService<ReplayRenderWorkflowService>();
-        _presentationService = Context.ServiceProvider.GetRequiredService<ReplayRenderPresentationService>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.RenderCommand;
+    private readonly ReplayRenderPreparationService _preparationService = preparationService;
+    private readonly ReplayRenderWorkflowService _workflowService = workflowService;
+    private readonly ReplayRenderPresentationService _presentationService = presentationService;
+    private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(
-            RateLimiterFactory.RateLimitPolicy.RenderCommand);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.replayRender_rateLimit);
-            return;
-        }
 
         OsuUser? osuUser = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUser is null)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.error_userNotSetHimself);
+            await Context.Reply.SendAsync(language.error_userNotSetHimself);
             return;
         }
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
         ReplayRenderPreparationResult preparation = await _preparationService.PrepareMessageAsync(
             Context.BotClient,
             Context.Update,
@@ -59,7 +42,7 @@ public sealed class ReplayRenderCommand : CommandBase<Message>
         {
             await _presentationService.EditPreparationFailureAsync(
                 Context.BotClient,
-                waitMessage,
+                Context.Reply.Message!,
                 language,
                 preparation);
             return;
@@ -72,7 +55,7 @@ public sealed class ReplayRenderCommand : CommandBase<Message>
                 preparedReplay);
             ReplayRenderWorkflowResult render = await _workflowService.QueueAndWaitAsync(
                 Context.BotClient,
-                waitMessage,
+                Context.Reply.Message!,
                 language,
                 preparedReplay.AutoRequested ? null : preparedReplay.ReplayStream,
                 renderSettings,

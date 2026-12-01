@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Polly;
 
 using SosuBot.Monitoring;
+using SosuBot.Shared.Http;
 
 namespace SosuBot;
 
@@ -14,14 +15,19 @@ public static class ServiceCollectionExtensions
         int executionsPerMinute,
         TimeSpan? timeout = null,
         int? executionsPerSecond = null,
-        IAsyncPolicy<HttpResponseMessage>? retryPolicy = null,
+        Func<ILogger, IAsyncPolicy<HttpResponseMessage>>? retryPolicy = null,
         TimeSpan? connectTimeout = null)
     {
         IHttpClientBuilder builder = services.AddHttpClient(name);
 
         // Keep retries outside the rate limiter so every retry is rate-limited.
         if (retryPolicy is not null)
-            builder.AddPolicyHandler(retryPolicy);
+        {
+            // One policy per client, created once its logger is available.
+            IAsyncPolicy<HttpResponseMessage>? policy = null;
+            builder.AddPolicyHandler((provider, _) => policy ??= retryPolicy(
+                provider.GetRequiredService<ILoggerFactory>().CreateLogger($"SosuBot.Http.{name}")));
+        }
 
         if (connectTimeout is { } configuredConnectTimeout)
         {

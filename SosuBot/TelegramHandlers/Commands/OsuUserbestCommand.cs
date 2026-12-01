@@ -1,13 +1,18 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
+using Microsoft.Extensions.DependencyInjection;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database;
 using SosuBot.Database.Models;
+using SosuBot.Calculators;
 using SosuBot.Extensions;
+using SosuBot.PerformanceCalculator;
 using SosuBot.Helpers;
 using SosuBot.Localization;
+using SosuBot.Players;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
 using Telegram.Bot.Types;
@@ -15,136 +20,56 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class OsuUserbestCommand : CommandBase<Message>
+public sealed class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BotContext database, PlayerLookup playerLookup) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/userbest", "/best"];
     public static readonly string Description = "[user] [mode] лучшие игры игрока";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
-
 
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
-
-        // Fake 500ms wait
-        await Task.Delay(500);
-
-        Score[] bestScores;
-        string osuUsernameForUserbest;
-        long osuUserIdForUserbest;
-        var ruleset = Ruleset.Osu;
+        await Context.Reply.WaitAsync();
 
         OsuCommandArguments.Parsed? parsedArguments = OsuCommandArguments.Parse(Context.Update.Text!);
         if (parsedArguments is null)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.command_userbest_usage);
+            await Context.Reply.SendAsync(language.command_userbest_usage);
             return;
         }
 
-        string osuUsernameArgument = OsuCommandArguments.JoinUsername(parsedArguments.Parameters);
-        if (osuUsernameArgument.Length == 0)
+        PlayerLookupResult lookup = await playerLookup.FindAsync(
+            Context.Update.ToPlayerRequest(OsuCommandArguments.JoinUsername(parsedArguments.Parameters),
+                parsedArguments.Playmode),
+            Context.CancellationToken);
+        if (lookup.Player is not { } player)
         {
-            if (osuUserInDatabase is null)
-            {
-                await waitMessage.EditAsync(Context.BotClient, language.command_userbest_usage);
-                return;
-            }
-
-            ruleset = parsedArguments.Playmode?.ToRuleset() ?? osuUserInDatabase.OsuMode.ToRuleset();
-            osuUsernameForUserbest = osuUserInDatabase.OsuUsername;
-            osuUserIdForUserbest = osuUserInDatabase.OsuUserId;
-        }
-        else
-        {
-            GetUserResponse? userResponse = await _osuApiV2.Users.GetUser(
-                osuUsernameArgument, new GetUserQueryParameters());
-            if (userResponse is null)
-            {
-                await waitMessage.EditAsync(Context.BotClient,
-                    LocalizationMessageHelper.ErrorSpecificUserNotFound(language, osuUsernameArgument) + "\n\n" +
-                    language.error_hintReplaceSpaces);
-                return;
-            }
-
-            if (parsedArguments.Playmode is null)
-                ruleset = userResponse.UserExtend!.Playmode!;
-            osuUsernameForUserbest = userResponse.UserExtend!.Username!;
-            osuUserIdForUserbest = userResponse.UserExtend!.Id.Value;
+            await Context.Reply.SendAsync(lookup.ErrorText(language, language.command_userbest_usage));
+            return;
         }
 
-        bestScores = (await _osuApiV2.Users.GetUserScores(osuUserIdForUserbest, ScoreType.Best,
-            new GetUserScoreQueryParameters { Limit = 5, Mode = ruleset }))!.Scores;
+        string ruleset = lookup.Mode.ToRuleset();
+        string osuUsernameForUserbest = player.Username!;
+        long osuUserIdForUserbest = player.Id!.Value;
+
+        Score[] bestScores = (await _osuApiV2.Users.GetUserScores(osuUserIdForUserbest, ScoreType.Best,
+            new GetUserScoreQueryParameters { Limit = UserBestPages.PageSize, Mode = ruleset }))!.Scores;
 
         if (bestScores.Length == 0)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_noBestScores);
+            await Context.Reply.SendAsync(language.error_noBestScores);
             return;
         }
 
-        var gamemode = ruleset.ParseRulesetToGamemode();
-        Playmode playmode = ruleset.ParseRulesetToPlaymode();
-        var textToSend = $"{UserHelper.GetUserProfileUrlWrappedInUsernameString((int)osuUserIdForUserbest, osuUsernameForUserbest)} (<b>{gamemode}</b>)\n\n";
-
-        for (var i = 0; i <= bestScores.Length - 1; i++)
-        {
-            Score score = bestScores[i];
-            string fcText = " (" + (score.IsPerfectCombo!.Value ? "PFC" : "notPFC") + ")";
-
-            textToSend += LocalizationMessageHelper.CommandUserBest(language,
-                $"{i + 1}",
-                $"{_scoreHelper.GetScoreRankEmoji(score.Rank)}{_scoreHelper.ParseScoreRank(score.Rank!)}",
-                $"{score.BeatmapId}",
-                $"{score.Beatmapset!.Title.EncodeHtml()}",
-                $"{score.Beatmap!.Version.EncodeHtml()}",
-                $"{score.Beatmapset.Status}",
-                $"{_scoreHelper.GetScoreStatisticsText(score.Statistics!, playmode)}",
-                $"{score.Statistics!.Miss}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Accuracy * 100, round: false)}",
-                $"{_scoreHelper.GetModsText(score.Mods!)}",
-                $"{score.MaxCombo}",
-                $"{fcText}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Pp)}"
-            );
-        }
-
-        var ik = new InlineKeyboardMarkup(
-            new InlineKeyboardButton("Previous")
-            {
-                CallbackData =
-                    $"userbest previous 0 {(int)playmode} {osuUserIdForUserbest} {osuUsernameForUserbest}"
-            },
-            new InlineKeyboardButton("Next")
-            {
-                CallbackData =
-                    $"userbest next 0 {(int)playmode} {osuUserIdForUserbest} {osuUsernameForUserbest}"
-            });
-        await waitMessage.EditAsync(Context.BotClient, textToSend, replyMarkup: ik);
+        await Context.Reply.SendAsync(
+            UserBestPages.Text(language, osuUserIdForUserbest, osuUsernameForUserbest, lookup.Mode, bestScores, 0),
+            replyMarkup: UserBestPages.Keyboard(0, osuUserIdForUserbest, lookup.Mode, osuUsernameForUserbest));
     }
 }
-
-
-
 

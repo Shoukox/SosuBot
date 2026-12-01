@@ -1,5 +1,4 @@
 ﻿using Markdig.Renderers.Html;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NUnit.Framework;
 using SosuBot.Database;
@@ -14,19 +13,12 @@ using Telegram.Bot.Types.Enums;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class MsgCommand : CommandBase<Message>
+public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/msg"];
     public static readonly string Description = "отправить сообщение пользователю";
-    private BotContext _database = null!;
-    private ILogger<MsgCommand> _logger = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _logger = Context.ServiceProvider.GetRequiredService<ILogger<MsgCommand>>();
-    }
+    private readonly BotContext _database = database;
+    private readonly ILogger<MsgCommand> _logger = logger;
 
     public override async Task ExecuteAsync()
     {
@@ -124,7 +116,7 @@ public sealed class MsgCommand : CommandBase<Message>
         else if (parameters[0] == "me")
         {
             var msg = string.Join(" ", parameters[1..]);
-            await Context.Update.ReplyAsync(Context.BotClient, msg);
+            await Context.Reply.SendAsync(msg);
         }
         else if (parameters[0] == "to")
         {
@@ -158,13 +150,12 @@ public sealed class MsgCommand : CommandBase<Message>
                             "Не удалось проверить один из чатов. Подробности сохранены в журнале ошибок.");
                     }
 
-                await Context.Update.ReplyAsync(Context.BotClient,
-                    LocalizationMessageHelper.AdminChatsSummary(language, $"{chats}", $"{_database.TelegramChats.Count()}"));
+                await Context.Reply.SendAsync(LocalizationMessageHelper.AdminChatsSummary(language, $"{chats}", $"{_database.TelegramChats.Count()}"));
             }
         }
         else
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.admin_unknownCommand);
+            await Context.Reply.SendAsync(language.admin_unknownCommand);
         }
     }
 }

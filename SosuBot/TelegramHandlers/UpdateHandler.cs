@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SosuBot.Configuration;
@@ -7,6 +8,7 @@ using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
 using SosuBot.Monitoring;
+using SosuBot.Players;
 using SosuBot.Localization;
 using SosuBot.Services;
 using SosuBot.Services.Ai;
@@ -32,11 +34,23 @@ public class UpdateHandler(
     TelegramUserDirectory userDirectory,
     AiChatMemory aiChatMemory,
     AiChatResponder aiChatResponder,
-    ReplayCardService replayCardService) : IUpdateHandler
+    ReplayCardService replayCardService,
+    CommandPipeline commandPipeline,
+    TimeProvider timeProvider) : IUpdateHandler
 {
-    public static Dictionary<string, Func<CommandBase<Message>>> Commands { get; set; } = new();
+    /// <summary>Command factories; each takes the update's scoped provider, so commands get scoped services.</summary>
+    public static Dictionary<string, Func<IServiceProvider, CommandBase<Message>>> Commands { get; set; } = new();
     public static Dictionary<string, string> CommandMetricNames { get; set; } = new();
-    public static Dictionary<string, Func<CommandBase<CallbackQuery>>> Callbacks { get; set; } = new();
+    public static Dictionary<string, Func<IServiceProvider, CommandBase<CallbackQuery>>> Callbacks { get; set; } = new();
+
+    /// <summary>
+    /// Commands that answer with a picture instead in a chat whose <see cref="ReplyStyle" /> is pictures: /user like
+    /// /userp, /score like /scorep.
+    /// </summary>
+    public static Dictionary<string, Func<IServiceProvider, CommandBase<Message>>> PictureCommands { get; set; } = new();
+
+    /// <summary>The running command's reply, so that an error can replace its «подождите…».</summary>
+    private ICommandReply? _commandReply;
 
     public Task HandleErrorAsync(ITelegramBotClient botClient, Exception exception, HandleErrorSource source,
         CancellationToken cancellationToken)
@@ -78,7 +92,7 @@ public class UpdateHandler(
             metrics.RecordUpdateProcessed(update, "cancelled", System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalSeconds);
             throw;
         }
-        catch (Telegram.Bot.Exceptions.ApiRequestException exception) when (IsMessageNotModified(exception))
+        catch (Telegram.Bot.Exceptions.ApiRequestException exception) when (exception.IsMessageNotModified())
         {
             metrics.RecordUpdateProcessed(update, "ignored", System.Diagnostics.Stopwatch.GetElapsedTime(startedAt).TotalSeconds);
             logger.LogDebug("Ignored an unchanged Telegram message response");
@@ -114,7 +128,7 @@ public class UpdateHandler(
         HandleErrorSource source, CancellationToken cancellationToken)
     {
         // Telegram Bot API error 400: Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message
-        if (exception is Telegram.Bot.Exceptions.ApiRequestException apiEx && IsMessageNotModified(apiEx))
+        if (exception is Telegram.Bot.Exceptions.ApiRequestException apiEx && apiEx.IsMessageNotModified())
         {
             logger.LogDebug("Ignored an unchanged Telegram message response (source: {Source})", source);
             return;
@@ -128,7 +142,7 @@ public class UpdateHandler(
                 update.Message?.Chat.Id ?? update.CallbackQuery?.Message?.Chat.Id);
             if (update.Message is { } osuMessage)
             {
-                await osuMessage.ReplyAsync(botClient, language.error_osuServerUnavailable);
+                await ReplyWithErrorAsync(botClient, osuMessage, language.error_osuServerUnavailable);
             }
             else if (update.CallbackQuery is { } osuCallback)
             {
@@ -150,7 +164,7 @@ public class UpdateHandler(
             var errorText =
                 $"Произошла ошибка.\n" +
                 $"Пожалуйста, сообщите о ней <a href=\"tg://user?id={admin.TelegramId}\">создателю</a> (@Shoukkoo)";
-            await msg.ReplyAsync(botClient, errorText);
+            await ReplyWithErrorAsync(botClient, msg, errorText);
         }
         // if a callback query
         else if (update.CallbackQuery is { Data: string } callbackQuery)
@@ -159,12 +173,20 @@ public class UpdateHandler(
         }
     }
 
+    /// <summary>An error replaces the command's «подождите…», or else answers the command.</summary>
+    private Task ReplyWithErrorAsync(ITelegramBotClient botClient, Message message, string text) =>
+        _commandReply is { IsWaiting: true } waiting
+            ? waiting.SendAsync(text)
+            : message.ReplyAsync(botClient, text);
+
     private async Task OnMessage(ITelegramBotClient botClient, Message msg, CancellationToken cancellationToken)
     {
         userDirectory.Remember(msg.From);
         userDirectory.Remember(msg.ReplyToMessage?.From);
         foreach (User newMember in msg.NewChatMembers ?? [])
             userDirectory.Remember(newMember);
+        foreach ((User mentioned, _) in TelegramPlayerRequests.TextMentions(msg))
+            userDirectory.Remember(mentioned);
         // Every message, so the AI knows what the chat was talking about when somebody calls her.
         aiChatMemory.Remember(msg);
 
@@ -209,44 +231,44 @@ public class UpdateHandler(
         if (callbackQuery.Data is not { } data) return;
 
         var command = data.Split(" ")[0];
-        Func<CommandBase<CallbackQuery>> callbackFactory = Callbacks.GetValueOrDefault(command, () => new DummyCallback());
-        CommandBase<CallbackQuery> executableCommand = callbackFactory();
+        Func<IServiceProvider, CommandBase<CallbackQuery>> callbackFactory =
+            Callbacks.GetValueOrDefault(command, _ => new DummyCallback());
+        CommandBase<CallbackQuery> executableCommand = callbackFactory(serviceProvider);
 
-        executableCommand.SetContext(
-            new CommandContext<CallbackQuery>(
-                botClient,
-                callbackQuery,
-                serviceProvider,
-                cancellationToken));
+        Func<ILocalization> language = () => database.GetLocalization(callbackQuery.Message?.Chat.Id);
+        var reply = TelegramCommandReply.ToButton(botClient, callbackQuery, language, timeProvider, cancellationToken);
+        try
+        {
+            await commandPipeline.RunAsync(executableCommand,
+                new CommandContext<CallbackQuery>(botClient, callbackQuery, reply, language, cancellationToken));
+        }
+        catch (Telegram.Bot.Exceptions.ApiRequestException exception) when (exception.IsMessageNotModified())
+        {
+            // A second click on a button whose answer is already shown: only the spinner on the button is left.
+            await reply.AnswerAsync();
+        }
 
-        await executableCommand.BeforeExecuteAsync();
-        await executableCommand.ExecuteAsync();
         await database.SaveChangesAsync(cancellationToken);
     }
 
     private async Task OnCommand(ITelegramBotClient botClient, Message msg, CancellationToken cancellationToken)
     {
         var command = msg.Text!.GetCommand().RemoveUsernamePostfix(botConfig.Value.Username);
-        bool isKnownCommand = Commands.TryGetValue(command, out Func<CommandBase<Message>>? commandFactory);
-        commandFactory ??= () => new DummyCommand();
-        CommandBase<Message> executableCommand = commandFactory();
+        bool isKnownCommand = Commands.TryGetValue(command, out Func<IServiceProvider, CommandBase<Message>>? commandFactory);
+        commandFactory ??= _ => new DummyCommand();
+        if (PictureCommands.TryGetValue(command, out Func<IServiceProvider, CommandBase<Message>>? pictureFactory) &&
+            await database.WantsPicturesAsync(msg.Chat.Id, cancellationToken))
+            commandFactory = pictureFactory;
+        CommandBase<Message> executableCommand = commandFactory(serviceProvider);
         string recordedCommand = isKnownCommand
             ? CommandMetricNames.GetValueOrDefault(command, command)
             : "unknown";
         long startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         string status = "success";
 
-        executableCommand.SetContext(
-            new CommandContext<Message>(
-                botClient,
-                msg,
-                serviceProvider,
-                cancellationToken));
-
         try
         {
-            await executableCommand.BeforeExecuteAsync();
-            await executableCommand.ExecuteAsync();
+            await commandPipeline.RunAsync(executableCommand, CreateContext(botClient, msg, cancellationToken));
             await database.SaveChangesAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -254,7 +276,7 @@ public class UpdateHandler(
             status = "cancelled";
             throw;
         }
-        catch (Telegram.Bot.Exceptions.ApiRequestException exception) when (IsMessageNotModified(exception))
+        catch (Telegram.Bot.Exceptions.ApiRequestException exception) when (exception.IsMessageNotModified())
         {
             status = "success";
             throw;
@@ -276,17 +298,18 @@ public class UpdateHandler(
 
     private async Task OnText(ITelegramBotClient botClient, Message msg, CancellationToken cancellationToken)
     {
-        CommandBase<Message> textHandler = new TextHandler();
-        textHandler.SetContext(
-            new CommandContext<Message>(
-                botClient,
-                msg,
-                serviceProvider,
-                cancellationToken));
-
-        await textHandler.BeforeExecuteAsync();
-        await textHandler.ExecuteAsync();
+        CommandBase<Message> textHandler = ActivatorUtilities.CreateInstance<TextHandler>(serviceProvider);
+        await commandPipeline.RunAsync(textHandler, CreateContext(botClient, msg, cancellationToken));
         await database.SaveChangesAsync(cancellationToken);
+    }
+
+    private CommandContext<Message> CreateContext(ITelegramBotClient botClient, Message msg,
+        CancellationToken cancellationToken)
+    {
+        Func<ILocalization> language = () => database.GetLocalization(msg.Chat.Id);
+        var reply = TelegramCommandReply.ToCommand(botClient, msg, language, timeProvider, cancellationToken);
+        _commandReply = reply;
+        return new CommandContext<Message>(botClient, msg, reply, language, cancellationToken);
     }
 
     /// <summary>The stop button under a streamed AI draft.</summary>
@@ -301,6 +324,4 @@ public class UpdateHandler(
         return Task.CompletedTask;
     }
 
-    private static bool IsMessageNotModified(Telegram.Bot.Exceptions.ApiRequestException exception) =>
-        exception.Message.Contains("message is not modified", StringComparison.OrdinalIgnoreCase);
 }

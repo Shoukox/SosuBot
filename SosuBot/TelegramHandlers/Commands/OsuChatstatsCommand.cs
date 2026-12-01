@@ -8,51 +8,43 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class OsuChatstatsCommand : CommandBase<Message>
+public sealed class OsuChatstatsCommand(BotContext database) : CommandBase<Message>
 {
-    private BotContext _database = null!;
+    private readonly BotContext _database = database;
 
     public static readonly string[] Commands = ["/chatstats", "/stats"];
     public static readonly string Description = "топ-10 игроков в чате";
 
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
         if (Context.Update.Chat.Type == Telegram.Bot.Types.Enums.ChatType.Private)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.group_onlyForGroups);
+            await Context.Reply.SendAsync(language.group_onlyForGroups);
             return;
         }
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
         if (chatInDatabase is null)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.error_baseMessage);
+            await Context.Reply.SendAsync(language.error_baseMessage);
             return;
         }
 
         var parameters = Context.Update.Text!.GetCommandParameters()!;
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
-
-        // Fake 500ms wait
-        await Task.Delay(500);
+        await Context.Reply.WaitAsync();
 
         Playmode playmode = Playmode.Osu;
         if (parameters.Length == 1)
         {
-            var ruleset = parameters[0].ParseToRuleset();
+            Playmode? ruleset = Modes.Parse(parameters[0]);
             if (ruleset is null)
             {
-                await waitMessage.EditAsync(Context.BotClient, language.error_modeIncorrect);
+                await Context.Reply.SendAsync(language.error_modeIncorrect);
                 return;
             }
 
-            playmode = ruleset.ParseRulesetToPlaymode();
+            playmode = ruleset.Value;
         }
 
         List<long> memberIds = (chatInDatabase.ChatMembers ?? []).Distinct().ToList();
@@ -93,8 +85,7 @@ public sealed class OsuChatstatsCommand : CommandBase<Message>
         }
 
         sendText += language.command_chatstats_end;
-        await waitMessage.EditAsync(Context.BotClient, sendText);
+        await Context.Reply.SendAsync(sendText);
     }
 }
-
 

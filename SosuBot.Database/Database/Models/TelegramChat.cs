@@ -12,6 +12,9 @@ public record TelegramChat
     public List<long>? ExcludeFromChatstats { get; set; }
     public int? LastBeatmapId { get; set; }
     public string LanguageCode { get; set; } = "ru";
+
+    /// <summary>Whether /user and /score answer with text or pictures here; see <see cref="Models.ReplyStyle" />.</summary>
+    public ReplyStyle ReplyStyle { get; set; } = ReplyStyle.Text;
     public List<int>? TrackedPlayers { get; set; }
     public List<int>? BlockedTopicIds { get; set; }
 }

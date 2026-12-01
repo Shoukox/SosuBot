@@ -8,6 +8,6 @@ public class DummyCallback : CommandBase<CallbackQuery>
 {
     public override async Task ExecuteAsync()
     {
-        await Context.Update.AnswerAsync(Context.BotClient);
+        await Context.Reply.AnswerAsync();
     }
 }

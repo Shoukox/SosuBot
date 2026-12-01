@@ -9,6 +9,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SosuBot.Graphics.Models;
 using static SosuBot.Graphics.CardDrawing;
+using static SosuBot.Graphics.ScoreFormat;
 
 namespace SosuBot.Graphics;
 
@@ -96,7 +97,7 @@ public sealed class ScoreCardGenerator
         painter.DrawScore(context, data.Score, data.MaxScore, ScoreY);
         painter.DrawPillRow(context, HitsRowY,
         [
-            ("Accuracy", $"{Number(data.AccuracyPercent, "0.00")}%"),
+            ("Accuracy", $"{Accuracy(data.AccuracyPercent)}%"),
             ("Combo", $"{data.Combo}x/{data.MaxCombo}x"),
             .. data.Hits.Select(hit => (hit.Label, hit.Count.ToString(CultureInfo.InvariantCulture)))
         ]);
@@ -114,7 +115,7 @@ public sealed class ScoreCardGenerator
         const float height = 52, gap = 10, padding = 26, iconSize = 58;
         Font gradeFont = _extraBold.CreateFont(38);
         Font modFont = _extraBold.CreateFont(26);
-        (string Text, Color Color) grade = Grade(data.Rank);
+        (string Text, Color Color) grade = GradeWithColor(data.Rank);
         float gradeWidth = Measure(grade.Text, gradeFont).Width + 2 * padding;
 
         // As many mods as fit on the row.
@@ -144,17 +145,4 @@ public sealed class ScoreCardGenerator
             x += width + gap;
         }
     }
-
-    private static (string Text, Color Color) Grade(string rank) => rank.ToUpperInvariant() switch
-    {
-        "XH" => ("SS", Color.ParseHex("E6EEF5")),
-        "X" => ("SS", Color.ParseHex("FFD95E")),
-        "SH" => ("S", Color.ParseHex("C9D6E0")),
-        "S" => ("S", Color.ParseHex("FFC83D")),
-        "A" => ("A", Color.ParseHex("6EDB7C")),
-        "B" => ("B", Color.ParseHex("6FB8FF")),
-        "C" => ("C", Color.ParseHex("C58BFF")),
-        "D" => ("D", Color.ParseHex("FF6B6B")),
-        _ => ("F", Color.ParseHex("9AA5AB"))
-    };
 }

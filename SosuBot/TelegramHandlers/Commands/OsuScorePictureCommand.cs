@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database.Models;
@@ -10,37 +9,32 @@ using SosuBot.Services;
 using Telegram.Bot;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using OsuApi.BanchoV2;
+using SosuBot.Beatmaps;
+using SosuBot.Players;
+using SosuBot.Database;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
 /// <summary>/score as a picture: the player's top score on the beatmap, drawn over the beatmap's background.</summary>
-public sealed class OsuScorePictureCommand : OsuScoreCommand
+public sealed class OsuScorePictureCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, BeatmapLookup beatmapLookup, PlayerLookup playerLookup, ScoreCardService scoreCards)
+    : OsuScoreCommand(osuApiV2, scoreHelper, cachingHelper, beatmapLookup, playerLookup)
 {
     public new static readonly string[] Commands = ["/scorep"];
     public new static readonly string Description = "[beatmap_link или beatmap_id] ваш лучший рекорд на карте картинкой";
 
     protected override string UsageText(ILocalization language) => language.command_scorePicture_usage;
 
-    protected override async Task SendScoresAsync(Message waitMessage, ILocalization language, UserExtend player,
+    protected override async Task SendScoresAsync(ILocalization language, UserExtend player,
         Score[] scores, BeatmapExtended beatmap, BeatmapsetExtended beatmapset, Playmode playmode)
     {
         Score score = scores[0];
-        await using MemoryStream picture = await Context.ServiceProvider.GetRequiredService<ScoreCardService>()
-            .GenerateAsync(score, beatmap, playmode, Context.CancellationToken);
+        await using MemoryStream picture = await scoreCards.GenerateAsync(
+            score, beatmap, playmode, Context.CancellationToken);
 
-        string caption =
-            $"🎮 {UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, $"<b>{player.Username.EncodeHtml()}</b>")}\n" +
-            $"🗺 <a href=\"{beatmap.Url}\">{beatmapset.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a>\n" +
-            $"📅 {score.EndedAt:dd.MM.yyyy HH:mm} · {_scoreHelper.GetScoreUrlWrappedInString(score.Id!.Value, "link")}";
+        string caption = ScoreCardService.Caption(player.Id!.Value, player.Username!, score, beatmap, beatmapset,
+            _scoreHelper);
 
-        await Context.BotClient.EditMessageMedia(
-            waitMessage.Chat.Id,
-            waitMessage.MessageId,
-            new InputMediaPhoto(new InputFileStream(picture, "score.jpg"))
-            {
-                Caption = caption,
-                ParseMode = ParseMode.Html
-            },
-            cancellationToken: Context.CancellationToken);
+        await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "score.jpg"), caption);
     }
 }

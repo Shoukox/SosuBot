@@ -76,6 +76,25 @@ public static class TelegramUpdateExtensions
         return links;
     }
 
+    /// <summary>A file a user sent, in memory at position 0. Every download of a sent file goes through here.</summary>
+    public static async Task<MemoryStream> DownloadDocumentAsync(this ITelegramBotClient botClient, Document document,
+        CancellationToken cancellationToken = default)
+    {
+        TGFile file = await botClient.GetFile(document.FileId, cancellationToken);
+        var stream = new MemoryStream();
+        try
+        {
+            await botClient.DownloadFileConsideringLocalServer(file, stream);
+            stream.Position = 0;
+            return stream;
+        }
+        catch
+        {
+            await stream.DisposeAsync();
+            throw;
+        }
+    }
+
     public static async Task DownloadFileConsideringLocalServer(this ITelegramBotClient botClient, TGFile tgfile, Stream stream)
     {
         if (botClient.LocalBotServer)

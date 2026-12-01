@@ -19,8 +19,6 @@ public sealed class ScorePreviewGenerator
     private const int DefaultOffsetY = 10;
     private const int BottomTextMaximumWidth = 1720;
 
-    private static readonly Assembly Assembly = typeof(ScorePreviewGenerator).Assembly;
-    private static readonly string[] ResourceNames = Assembly.GetManifestResourceNames();
 
     private static readonly IReadOnlyDictionary<string, string> ModAssetNames =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -50,8 +48,8 @@ public sealed class ScorePreviewGenerator
     public ScorePreviewGenerator()
     {
         FontCollection fonts = new();
-        using Stream boldFont = OpenResource("Fonts/Quicksand-Bold.ttf");
-        using Stream semiboldFont = OpenResource("Fonts/Quicksand-SemiBold.ttf");
+        using Stream boldFont = CardDrawing.OpenResource("Fonts/Quicksand-Bold.ttf");
+        using Stream semiboldFont = CardDrawing.OpenResource("Fonts/Quicksand-SemiBold.ttf");
         _quicksandBold = fonts.Add(boldFont);
         _quicksandSemibold = fonts.Add(semiboldFont);
     }
@@ -71,15 +69,15 @@ public sealed class ScorePreviewGenerator
             "Assets/ScorePreview/BGSotarks.png");
         using Image<Rgba32> avatar = LoadAvatar(data.AvatarImage, data.Username);
         using Image<Rgba32> countryFlag = LoadCountryFlag(data.CountryFlagImage, data.CountryCode);
-        using Image<Rgba32> panelLineLeft = LoadImage("Assets/ScorePreview/panel_line_left.png");
-        using Image<Rgba32> panelLineRight = LoadImage("Assets/ScorePreview/panel_line_right.png");
-        using Image<Rgba32> fcPlaceholder = LoadImage("Assets/ScorePreview/fc_placeholder.png");
-        using Image<Rgba32> ppPlaceholder = LoadImage("Assets/ScorePreview/pp_placeholder.png");
-        using Image<Rgba32> nicknamePlaceholder = LoadImage("Assets/ScorePreview/nickname_placeholder.png");
-        using Image<Rgba32> accuracyPlaceholder = LoadImage("Assets/ScorePreview/accuracy_placeholder.png");
-        using Image<Rgba32> comboPlaceholder = LoadImage("Assets/ScorePreview/combo_placeholder.png");
-        using Image<Rgba32> avatarPlaceholder = LoadImage("Assets/ScorePreview/avatar_placeholder.png");
-        using Image<Rgba32> ranked = LoadImage("Assets/ScorePreview/ranked.png");
+        using Image<Rgba32> panelLineLeft = CardDrawing.LoadResource("Assets/ScorePreview/panel_line_left.png");
+        using Image<Rgba32> panelLineRight = CardDrawing.LoadResource("Assets/ScorePreview/panel_line_right.png");
+        using Image<Rgba32> fcPlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/fc_placeholder.png");
+        using Image<Rgba32> ppPlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/pp_placeholder.png");
+        using Image<Rgba32> nicknamePlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/nickname_placeholder.png");
+        using Image<Rgba32> accuracyPlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/accuracy_placeholder.png");
+        using Image<Rgba32> comboPlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/combo_placeholder.png");
+        using Image<Rgba32> avatarPlaceholder = CardDrawing.LoadResource("Assets/ScorePreview/avatar_placeholder.png");
+        using Image<Rgba32> ranked = CardDrawing.LoadResource("Assets/ScorePreview/ranked.png");
         List<Image<Rgba32>> mods = LoadMods(data.Mods);
 
         try
@@ -87,10 +85,8 @@ public sealed class ScorePreviewGenerator
             ResizeImages(mapBackground, avatar, countryFlag, panelLineLeft, panelLineRight, fcPlaceholder,
                 ppPlaceholder, accuracyPlaceholder, comboPlaceholder, mods);
 
-            string rankingLetter = data.Rank.ToUpperInvariant();
-            bool isSilver = rankingLetter is "SH" or "XH";
-            if (isSilver)
-                rankingLetter = rankingLetter[..1];
+            string rankingLetter = ScoreFormat.Grade(data.Rank);
+            bool isSilver = ScoreFormat.IsSilver(data.Rank);
 
             mapBackground.Mutate(context => DrawPreview(
                 context,
@@ -242,7 +238,7 @@ public sealed class ScorePreviewGenerator
             : [new(0, Color.ParseHex("DF1B1B")), new(1, Color.ParseHex("BA3030"))];
         context.DrawGradientGlowingText(fcText, fcFont, fcColors, fcColors, 0, new Point(fcX, fcY));
 
-        Font nicknameFont = FitFont(data.Username, _quicksandSemibold, 64, 34,
+        Font nicknameFont = CardDrawing.Fit(data.Username, _quicksandSemibold, 64, 34,
             nicknamePlaceholder.Width - 40);
         FontRectangle nicknameSize = TextMeasurer.MeasureSize(data.Username, new TextOptions(nicknameFont));
         int nicknameX = nicknamePlaceholderX + (nicknamePlaceholder.Width - (int)nicknameSize.Width) / 2 - 10;
@@ -258,7 +254,7 @@ public sealed class ScorePreviewGenerator
         string ppText = data.PerformancePoints is { } pp && double.IsFinite(pp)
             ? $"{Math.Round(pp):0}pp"
             : "—pp";
-        Font ppFont = FitFont(ppText, _quicksandSemibold, 100, 54, ppPlaceholder.Width - 35);
+        Font ppFont = CardDrawing.Fit(ppText, _quicksandSemibold, 100, 54, ppPlaceholder.Width - 35);
         FontRectangle ppSize = TextMeasurer.MeasureSize(ppText, new TextOptions(ppFont));
         int ppX = ppPlaceholderX + (ppPlaceholder.Width - (int)ppSize.Width) / 2 - 10;
         int ppY = ppPlaceholderY + (ppPlaceholder.Height - (int)ppSize.Height) / 2;
@@ -270,7 +266,7 @@ public sealed class ScorePreviewGenerator
             0,
             new Point(ppX, ppY));
 
-        string accuracyText = $"{Math.Clamp(data.AccuracyPercent, 0, 100):00.00}%";
+        string accuracyText = $"{ScoreFormat.Accuracy(data.AccuracyPercent)}%";
         Font accuracyFont = _quicksandSemibold.CreateFont(64);
         FontRectangle accuracySize = TextMeasurer.MeasureSize(accuracyText, new TextOptions(accuracyFont));
         int accuracyX = accuracyPlaceholderX + (accuracyPlaceholder.Width - (int)accuracySize.Width) / 2;
@@ -303,7 +299,7 @@ public sealed class ScorePreviewGenerator
         int rankedY = comboPlaceholderY + 20;
         context.DrawImage(ranked, new Point(rankedX, rankedY), 1);
 
-        string starRatingText = Math.Max(data.StarRating, 0).ToString("0.00", CultureInfo.InvariantCulture);
+        string starRatingText = ScoreFormat.Stars(data.StarRating);
         Font starRatingFont = _quicksandSemibold.CreateFont(96);
         FontRectangle starRatingSize = TextMeasurer.MeasureSize(starRatingText, new TextOptions(starRatingFont));
         int starRatingX = rankedX + ranked.Width + 30;
@@ -355,7 +351,7 @@ public sealed class ScorePreviewGenerator
         ColorStop[] green = [new(0, Color.ParseHex("17C200")), new(1, Color.ParseHex("0B5C00"))];
         ColorStop[] rankColors = rank switch
         {
-            "X" or "S" => isSilver ? silver : gold,
+            "SS" or "S" => isSilver ? silver : gold,
             "A" => green,
             _ => gold
         };
@@ -386,7 +382,7 @@ public sealed class ScorePreviewGenerator
 
     private void DrawBottomText(IImageProcessingContext context, ScorePreviewText text, int y)
     {
-        Font font = FitFont(text.PlainText, _quicksandBold, 84, 30, BottomTextMaximumWidth);
+        Font font = CardDrawing.Fit(text.PlainText, _quicksandBold, 84, 30, BottomTextMaximumWidth);
         float totalWidth = text.Runs.Sum(run =>
             TextMeasurer.MeasureSize(run.Text, new TextOptions(font)).Width);
         float x = Math.Max((PreviewWidth - totalWidth) / 2, 0);
@@ -398,19 +394,6 @@ public sealed class ScorePreviewGenerator
                 new Point((int)Math.Round(x), y));
             x += TextMeasurer.MeasureSize(run.Text, new TextOptions(font)).Width;
         }
-    }
-
-    private static Font FitFont(string text, FontFamily family, float initialSize, float minimumSize,
-        float maximumWidth)
-    {
-        for (float size = initialSize; size >= minimumSize; size--)
-        {
-            Font candidate = family.CreateFont(size);
-            if (TextMeasurer.MeasureSize(text, new TextOptions(candidate)).Width <= maximumWidth)
-                return candidate;
-        }
-
-        return family.CreateFont(minimumSize);
     }
 
     private static void ResizeImages(
@@ -457,7 +440,7 @@ public sealed class ScorePreviewGenerator
             if (!ModAssetNames.TryGetValue(acronym, out string? assetName) || !loadedAssets.Add(assetName))
                 continue;
 
-            result.Add(LoadImage($"Assets/ScorePreview/mods/{assetName}"));
+            result.Add(CardDrawing.LoadResource($"Assets/ScorePreview/mods/{assetName}"));
         }
 
         return result;
@@ -465,8 +448,8 @@ public sealed class ScorePreviewGenerator
 
     private Image<Rgba32> LoadAvatar(byte[]? bytes, string username)
     {
-        if (TryLoadExternalImage(bytes, out Image<Rgba32>? avatar))
-            return avatar!;
+        if (CardDrawing.TryLoad(bytes) is { } avatar)
+            return avatar;
 
         Image<Rgba32> placeholder = new(263, 263, Color.ParseHex("202027"));
         Font initialFont = _quicksandBold.CreateFont(120);
@@ -479,11 +462,11 @@ public sealed class ScorePreviewGenerator
 
     private Image<Rgba32> LoadCountryFlag(byte[]? bytes, string? countryCode)
     {
-        if (TryLoadExternalImage(bytes, out Image<Rgba32>? flag))
-            return flag!;
+        if (CardDrawing.TryLoad(bytes) is { } flag)
+            return flag;
 
         if (string.Equals(countryCode, "UZ", StringComparison.OrdinalIgnoreCase))
-            return LoadImage("Assets/ScorePreview/uz.png");
+            return CardDrawing.LoadResource("Assets/ScorePreview/uz.png");
 
         Image<Rgba32> placeholder = new(103, 75, Color.ParseHex("292933"));
         string label = string.IsNullOrWhiteSpace(countryCode) ? "??" : countryCode.ToUpperInvariant();
@@ -495,41 +478,6 @@ public sealed class ScorePreviewGenerator
     }
 
     private static Image<Rgba32> LoadImageOrFallback(byte[]? bytes, string fallbackPath) =>
-        TryLoadExternalImage(bytes, out Image<Rgba32>? image) ? image! : LoadImage(fallbackPath);
+        CardDrawing.TryLoad(bytes) ?? CardDrawing.LoadResource(fallbackPath);
 
-    private static bool TryLoadExternalImage(byte[]? bytes, out Image<Rgba32>? image)
-    {
-        image = null;
-        if (bytes is not { Length: > 0 })
-            return false;
-
-        try
-        {
-            image = SafeImageDecoding.Load(bytes);
-            return true;
-        }
-        catch (Exception exception) when (exception is UnknownImageFormatException or InvalidImageContentException)
-        {
-            return false;
-        }
-    }
-
-    private static Image<Rgba32> LoadImage(string path)
-    {
-        using Stream resource = OpenResource(path);
-        return SafeImageDecoding.Load(resource);
-    }
-
-    private static Stream OpenResource(string path)
-    {
-        string suffix = path.Replace('/', '.').Replace('\\', '.');
-        string? resourceName = ResourceNames.FirstOrDefault(name =>
-            name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
-        if (resourceName is null)
-            throw new FileNotFoundException($"Embedded score-preview resource '{path}' was not found.", path);
-
-        return Assembly.GetManifestResourceStream(resourceName)
-               ?? throw new FileNotFoundException($"Embedded score-preview resource '{path}' could not be opened.",
-                   path);
-    }
 }

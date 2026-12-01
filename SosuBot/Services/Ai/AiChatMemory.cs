@@ -15,16 +15,31 @@ public sealed record AiChatMessage(
     string Text,
     DateTime SentAtUtc,
     string? ReplyToAuthorName,
-    string? ReplyToText);
+    string? ReplyToText,
+    long? ReplyToAuthorId = null);
 
 /// <summary>
 /// The last messages of every chat the bot sees, so the AI understands what people were talking about.
-/// Lives in memory only and is bounded: <see cref="MessagesPerChat" /> messages per chat, at most
+/// Lives in memory only and is bounded: <see cref="StoredMessagesPerChat" /> messages per chat, at most
 /// <see cref="MaxChats" /> chats, and chats silent for <see cref="ChatIdleTimeout" /> are forgotten.
+/// The AI sees the last <see cref="MessagesPerChat" /> of them, plus older ones of the person it answers.
 /// </summary>
 public sealed partial class AiChatMemory
 {
+    /// <summary>How many of the chat's last messages the AI sees.</summary>
     public const int MessagesPerChat = 20;
+
+    /// <summary>
+    ///     How many messages a chat keeps: more than the AI sees, so a busy chat does not push out what the person it
+    ///     answers said to her a little earlier.
+    /// </summary>
+    public const int StoredMessagesPerChat = 40;
+
+    /// <summary>How many of her own message ids a chat keeps, so a reply to an old answer is still known as hers.</summary>
+    public const int AssistantMessageIdsPerChat = 200;
+
+    /// <summary>The longest replied-to message the AI is shown (a command's output can be long).</summary>
+    public const int MaxRepliedTextLength = 3_000;
     public const int MaxChats = 2_000;
     public const int MaxTextLength = 700;
     public static readonly TimeSpan ChatIdleTimeout = TimeSpan.FromHours(24);
@@ -61,20 +76,22 @@ public sealed partial class AiChatMemory
             Shorten(text),
             message.Date.Kind == DateTimeKind.Utc ? message.Date : message.Date.ToUniversalTime(),
             message.ReplyToMessage?.From is { } replyAuthor ? DisplayName(replyAuthor) : null,
-            message.ReplyToMessage is { } reply ? Describe(reply) is { } replyText ? Shorten(replyText, 200) : null : null));
+            message.ReplyToMessage is { } reply ? Describe(reply) is { } replyText ? Shorten(replyText, 300) : null : null,
+            message.ReplyToMessage?.From?.Id));
     }
 
     /// <summary>Remembers a message the AI sent, so it knows what it already said.</summary>
+    /// <param name="replyToAuthorId">Whom she answered, so her answers stay with that person's older messages.</param>
     public void RememberAssistant(long chatId, int messageId, string text, string? replyToAuthorName,
-        string? replyToText)
+        string? replyToText, long? replyToAuthorId = null)
     {
         Add(chatId, new AiChatMessage(messageId, null, "", null, FromAssistant: true, Shorten(text),
             _time.GetUtcNow().UtcDateTime, replyToAuthorName,
-            replyToText is null ? null : Shorten(replyToText, 200)));
+            replyToText is null ? null : Shorten(replyToText, 300), replyToAuthorId));
     }
 
     public bool IsAssistantMessage(long chatId, int messageId) =>
-        _chats.TryGetValue(chatId, out ChatLog? log) && log.Snapshot().Any(m => m.FromAssistant && m.MessageId == messageId);
+        _chats.TryGetValue(chatId, out ChatLog? log) && log.IsAssistantMessage(messageId);
 
     /// <summary>The chat's remembered messages, oldest first.</summary>
     public IReadOnlyList<AiChatMessage> GetRecent(long chatId) =>
@@ -86,7 +103,59 @@ public sealed partial class AiChatMemory
     /// </summary>
     public static string? Describe(Message message)
     {
+        string? described = DescribeContent(message);
+        return described is null || ForwardedFrom(message) is not { } origin
+            ? described
+            : $"[переслано от {origin}] {described}";
+    }
+
+    /// <summary>
+    ///     The message's text or caption with the addresses of its hidden links (a word that links somewhere, as in
+    ///     the bot's own command output) written after them, so links are not lost.
+    /// </summary>
+    public static string? TextWithLinks(Message message)
+    {
         string? text = message.Text ?? message.Caption;
+        MessageEntity[]? entities = message.Text is not null ? message.Entities : message.CaptionEntities;
+        if (text is null || entities is null)
+            return text;
+
+        var withLinks = new System.Text.StringBuilder(text);
+        foreach (MessageEntity entity in entities
+                     .Where(e => e is { Type: MessageEntityType.TextLink, Url: not null })
+                     .OrderByDescending(e => e.Offset))
+        {
+            int end = entity.Offset + entity.Length;
+            if (entity.Offset < 0 || end > text.Length)
+                continue;
+            string label = text.Substring(entity.Offset, entity.Length).Trim();
+            if (!string.Equals(label, entity.Url, StringComparison.OrdinalIgnoreCase))
+                withLinks.Insert(end, $" ({entity.Url})");
+        }
+
+        return withLinks.ToString();
+    }
+
+    /// <summary>Who wrote a forwarded message originally; <c>null</c> for a message that was not forwarded.</summary>
+    public static string? ForwardedFrom(Message message) => Origin(message.ForwardOrigin);
+
+    public static string? Origin(MessageOrigin? origin) => origin switch
+    {
+        MessageOriginUser { SenderUser: var user } when user.IsBot => $"бота {DisplayName(user)}",
+        MessageOriginUser { SenderUser: var user } => user.Username is { } username
+            ? $"{DisplayName(user)} (@{username})"
+            : DisplayName(user),
+        MessageOriginHiddenUser hidden => hidden.SenderUserName,
+        MessageOriginChat chat => $"чата «{chat.SenderChat.Title}»",
+        MessageOriginChannel channel => $"канала «{channel.Chat.Title}»",
+        null => null,
+        _ => "кого-то"
+    };
+
+    /// <summary>What <see cref="Describe" /> says about the message itself, without where it was forwarded from.</summary>
+    public static string? DescribeContent(Message message)
+    {
+        string? text = TextWithLinks(message);
         if (text is not null)
         {
             // Of /ai and /c ai only what was asked of the AI is kept.
@@ -165,7 +234,7 @@ public sealed partial class AiChatMemory
         }
     }
 
-    private static string Shorten(string text, int maxLength = MaxTextLength)
+    public static string Shorten(string text, int maxLength = MaxTextLength)
     {
         text = text.Trim();
         return text.Length <= maxLength ? text : text[..maxLength] + "…";
@@ -177,6 +246,8 @@ public sealed partial class AiChatMemory
     private sealed class ChatLog
     {
         private readonly Queue<AiChatMessage> _messages = new();
+        private readonly HashSet<int> _assistantMessageIds = [];
+        private readonly Queue<int> _assistantMessageOrder = new();
         private long _lastActivityTicks;
 
         public DateTimeOffset LastActivity => new(Interlocked.Read(ref _lastActivityTicks), TimeSpan.Zero);
@@ -186,8 +257,15 @@ public sealed partial class AiChatMemory
             lock (_messages)
             {
                 _messages.Enqueue(message);
-                while (_messages.Count > MessagesPerChat)
+                while (_messages.Count > StoredMessagesPerChat)
                     _messages.Dequeue();
+
+                if (message.FromAssistant && _assistantMessageIds.Add(message.MessageId))
+                {
+                    _assistantMessageOrder.Enqueue(message.MessageId);
+                    while (_assistantMessageOrder.Count > AssistantMessageIdsPerChat)
+                        _assistantMessageIds.Remove(_assistantMessageOrder.Dequeue());
+                }
             }
 
             Interlocked.Exchange(ref _lastActivityTicks, now.UtcTicks);
@@ -197,6 +275,12 @@ public sealed partial class AiChatMemory
         {
             lock (_messages)
                 return _messages.ToArray();
+        }
+
+        public bool IsAssistantMessage(int messageId)
+        {
+            lock (_messages)
+                return _assistantMessageIds.Contains(messageId);
         }
     }
 }

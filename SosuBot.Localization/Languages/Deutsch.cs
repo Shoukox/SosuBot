@@ -1,4 +1,4 @@
-namespace SosuBot.Localization.Languages;
+﻿namespace SosuBot.Localization.Languages;
 
 public sealed class Deutsch : ILocalization
 {
@@ -8,53 +8,114 @@ public sealed class Deutsch : ILocalization
     public string settings_language_en => "English";
     public string settings_language_de => "Deutsch";
 
-    public string command_start =>
-        $"Ein Hilfsbot für osu!-Spieler\n" +
-        $"/help - vollständige Befehlsliste anzeigen.\n\n" +
-        $"Nutze /botlang, um die Bot-Sprache zu ändern.\n\n" +
-        $"Wenn du Bugs oder Feature-Ideen hast, kontaktiere den Entwickler: @Shoukkoo";
+    public string start_welcome =>
+        "Hallo! Ich bin ein Hilfsbot für osu!-Spieler 👋\n" +
+        "\n" +
+        "Was ich kann:\n" +
+        "👤 Spielerprofile mit ihren besten und letzten Scores zeigen\n" +
+        "🎯 pp auf jeder Beatmap berechnen, auch für FC und SS\n" +
+        "🗺 eine Beatmap über ihren Link und ein Replay über seine .osr-Datei beschreiben\n" +
+        "🎬 Replays als Video rendern\n" +
+        "💬 eine Bestenliste des Chats führen und neue Top-Scores posten\n" +
+        "\n" +
+        "Beantworte vor dem Start ein paar Fragen, damit ich so arbeite, wie es dir passt.\n" +
+        "\n" +
+        "Einen Fehler gefunden oder eine Idee? Schreib meinem Entwickler — @Shoukkoo";
+
+    public string start_continue => "Weiter ▶️";
+
+    public string start_replyStyleQuestion =>
+        "<b>Frage 1 von 2.</b> Wie soll ich auf /user und /score antworten: als Text oder als Bild?\n" +
+        "\n" +
+        "Links siehst du eine Textantwort, rechts ein Bild. Du kannst es jederzeit ändern, indem du /start erneut aufrufst.";
+
+    public string start_replyStyle_text => "📝 Text";
+    public string start_replyStyle_pictures => "🖼 Bilder";
+    public string start_example_text => "Text";
+    public string start_example_pictures => "Bild";
+    public string start_replyStyleChosen_text => "✅ Fertig: /user und /score antworten mit <b>Text</b>.";
+    public string start_replyStyleChosen_pictures => "✅ Fertig: /user und /score antworten mit <b>Bildern</b>.";
+
+    public string start_nicknameQuestion =>
+        "Frage 2 von 2. Wie lautet dein osu!-Name? Antworte mit ihm auf diese Nachricht, und ich merke ihn mir. " +
+        "Keine Lust? Überspring es einfach, du kannst deinen Namen später mit /set verknüpfen.";
+
+    public string start_nicknamePlaceholder => "osu!-Name";
+    public string start_alreadyLinked => "Dein Name ist schon verknüpft: <b>{}</b>. Ändern kannst du ihn mit /set.";
+    public string start_done => "Alles bereit! 🎉 Die Befehle mit Beispielen findest du unter /help.";
+
+    public string help_intro =>
+        "<b>Befehle des Bots</b>\n" +
+        "\n" +
+        "Wähle unten einen Bereich, um seine Befehle und Beispiele zu sehen.\n" +
+        "\n" +
+        "Ohne Namen nimmt der Bot deinen aus /set. Statt eines Namens kannst du jemanden erwähnen oder mit dem Befehl " +
+        "auf seine Nachricht antworten. Ersetze Leerzeichen im Namen durch \"_\": Blue_Archive.";
+
+    public string help_back => "⬅️ Zurück";
+    public string help_example => "Beispiel";
+
+    public IReadOnlyList<HelpCategory> help_categories { get; } =
+    [
+        new("profile", "👤 Profil",
+        [
+            new("/set Name", "Deinen osu!-Namen mit dem Bot verknüpfen. Befehle ohne Namen zeigen dann dich.", "/set mrekk"),
+            new("/mode Modus", "Standard-Spielmodus für deine Befehle: osu, taiko, catch oder mania.", "/mode mania"),
+            new("/user [Name] [mode=Modus], /u", "Kurzes Spielerprofil: pp, Ränge, Genauigkeit, Spielanzahl. Sind in /start Bilder gewählt, antwortet er wie /userp.", "/user mrekk mode=mania"),
+            new("/userp [Name] [mode=Modus]", "Spielerprofil als Bild, darunter Knöpfe zum Wechseln des Spielmodus.", "/userp mrekk"),
+            new("/userid ID, /ui", "Spielerprofil über die numerische ID.", "/userid 7562902"),
+            new("/userbest [Name] [Modus], /best", "Die besten Scores des Spielers nach pp.", "/userbest mrekk"),
+            new("/osucard [Name] [Modus]", "Eine Karte mit den Fähigkeiten des Spielers: Aim, Speed, Genauigkeit und mehr, aus seinen besten Scores.", "/osucard mrekk"),
+            new("/compare Name1 [Name2] [Modus], /cmp", "Zwei Spieler vergleichen. Mit einem Namen vergleicht der Bot dich mit ihm.", "/compare mrekk whitecat"),
+            new("/info, /update, /up", "Was der Bot über dein Konto weiß: verfolgte Scores, der letzte Score und die Top-Scores dieses Monats.")
+        ]),
+        new("scores", "🎯 Scores",
+        [
+            new("/last [Name] [Anzahl], /l", "Letzte Spiele, auch Fails, mit pp. Sind in /start Bilder gewählt, schickt er Score-Karten, höchstens 5.", "/last mrekk 3"),
+            new("/ll [Name] [Anzahl]", "Wie /last, mit dem Cover der Beatmap.", "/ll mrekk"),
+            new("/lastpassed [Name] [Anzahl], /lp", "Nur die letzten bestandenen Spiele.", "/lp mrekk 5"),
+            new("/lastbest [Name] [Anzahl], /lb", "Die neuesten Scores aus dem Top des Spielers.", "/lb mrekk"),
+            new("/score [Beatmap-Link] [Name], /s", "Scores auf einer Beatmap, 5 pro Seite mit Knöpfen. Statt eines Links kannst du auf eine Nachricht mit der Beatmap antworten. Sind in /start Bilder gewählt, antwortet er wie /scorep.", "/score https://osu.ppy.sh/b/1500550"),
+            new("/scorep [Beatmap-Link]", "Der beste Score auf einer Beatmap als Bild über ihrem Hintergrund.", "/scorep https://osu.ppy.sh/b/1500550"),
+            new(".osr-Datei", "Schick eine Replay-Datei, und der Bot antwortet mit einer Karte: Beatmap, Genauigkeit, Combo, pp, Rang und Treffer.")
+        ]),
+        new("beatmaps", "🗺 Beatmaps",
+        [
+            new("/calc [Link] [Treffer oder Genauigkeit] [Mods]", "pp-Rechner. Ohne Link nimmt er die Beatmap aus der Nachricht, auf die du antwortest, oder die letzte Beatmap des Chats.", "/calc 98.5 HDDT"),
+            new("/rnd [Modus]", "Eine zufällige Ranked-Beatmap des Modus.", "/rnd mania"),
+            new("/beatmap_leaderboard [Link], /bl", "Bestenliste der Chatmitglieder auf einer Beatmap.", "/bl https://osu.ppy.sh/b/1500550"),
+            new("Beatmap-Link", "Schick einen Link, und der Bot zeigt die Beatmap mit pp. Ein Minus am Ende des Links schaltet die Antwort ab. Score- und Profil-Links gehen auch. Sind in /start Bilder gewählt, antwortet der Bot mit einer Karte.", "https://osu.ppy.sh/b/1500550")
+        ]),
+        new("render", "🎬 Rendern",
+        [
+            new("/render [auto +Mods]", "Ein Video aus einem Replay: antworte auf eine .osr-Datei, einen Score-Link oder einen Beatmap-Link (dann Autoplay).", "/render auto +HDDT"),
+            new("/settings", "Render-Einstellungen per Knopf: Lautstärke, Hintergrund-Dimmung, Skin und mehr. Nur im privaten Chat mit dem Bot."),
+            new("/setskin", "Deinen Skin hochladen: schick eine .osk-Datei mit der Beschriftung /setskin."),
+            new("/cursor Zahl", "Cursorgröße im Render, von 0.1 bis 2.0.", "/cursor 1.3"),
+            new("/scroll Zahl", "Scrollgeschwindigkeit in mania-Renders, von 1 bis 40.", "/scroll 25")
+        ]),
+        new("chat", "💬 Chat",
+        [
+            new("/chatstats [Modus], /stats", "Top 10 Spieler dieses Chats nach pp.", "/chatstats mania"),
+            new("/exclude Name, /include Name", "Einen Spieler aus /chatstats entfernen oder zurückholen.", "/exclude mrekk"),
+            new("/track [Name1 Name2 Name3]", "Benachrichtigungen über neue Top-Scores von bis zu drei Spielern. /track rm leert die Liste.", "/track mrekk whitecat"),
+            new("/ranking [Ländercode]", "Top 20 Spieler eines Landes, ohne Code die Weltrangliste.", "/ranking UZ"),
+            new("/daily_stats, /weekly_stats, /monthly_stats [Modus]", "Score-Statistik der Spieler aus Usbekistan für einen Tag, eine Woche oder einen Monat.", "/daily_stats osu"),
+            new("/topicbot deny|allow [Themen-ID], /topicbot list", "Den Bot in einem Forenthema aus- oder einschalten. Nur für Gruppenadmins.", "/topicbot deny")
+        ]),
+        new("bot", "⚙️ Bot",
+        [
+            new("/start", "Begrüßung und Einrichtung: Antworten als Text oder Bild, Verknüpfung deines Namens."),
+            new("/help", "Dieses Befehlsmenü."),
+            new("/botlang", "Die Sprache des Bots in diesem Chat: Russisch, Englisch oder Deutsch.")
+        ])
+    ];
 
     public string command_lang => "Wähle die Bot-Sprache:";
 
-    public string command_help =>
-        $"<blockquote expandable>Befehle:\n" +
-        $"<b>Wichtig! Wenn dein Nickname Leerzeichen enthält, ersetze sie durch \"_\". Beispiel: \"Blue Archive\" -> \"Blue_Archive\"</b>\n\n" +
-        $"/botlang - Sprache im Bot ändern.\n" +
-        $"/set [nickname] - Nickname im Bot setzen/ändern.\n" +
-        $"/mode [gamemode] - Standard-Spielmodus ändern.\n" +
-        $"/user [nickname] - Kurzinfos zu einem Spieler per Username.\n" +
-        $"/userp [nickname] - Spielerprofil als Bild mit Buttons für die Spielmodi.\n" +
-        $"/userid [user_id] - Kurzinfos zu einem Spieler per User-ID.\n" +
-        $"/last [nickname] [count] - letzte Plays.\n" +
-        $"/lastpassed [nickname] [count] - /last nur mit bestandenen Scores.\n" +
-        $"/score [beatmap_link] - deine Records auf dieser Map.\n" +
-        $"/scorep [beatmap_link] - dein bester Record auf dieser Map als Bild.\n" +
-        $"/rnd [osu/mania/taiko/catch] - zufällige Beatmap für den gewählten Modus (standardmäßig osu).\n" +
-        $"/osucard [nickname] [gamemode] - Profilkarte mit den Fähigkeiten des Spielers.\n" +
-        $"/videopreview &lt;Text&gt; - Video-Vorschaubild für den Score-Link in der beantworteten Nachricht.\n" +
-        $"/userbest [nickname] [gamemode] - beste Plays des Spielers.\n" +
-        $"/compare [nickname1] [nickname2] [gamemode] - Spieler vergleichen.\n" +
-        $"/chatstats [gamemode] - Top 10 Spieler im Chat.\n" +
-        $"/exclude [nickname] - Spieler aus Chat Top 10 ausschließen.\n" +
-        $"/include [nickname] - Spieler wieder in Chat Top 10 aufnehmen.\n" +
-        $"/topicbot deny|allow [topic_id], /topicbot list - Bot in Themen einschränken (nur Gruppenadmins).\n" +
-        $"/ranking [RU/UZ/country_code] - Top 20 Spieler eines Landes (oder global).\n" +
-        $"/daily_stats, /weekly_stats, /monthly_stats - Score-Statistik für Tag, Woche oder Monat.\n" +
-        $"/track [users1-3] - Benachrichtigung über neue Top50-Scores dieser Spieler.\n" +
-        $"/render - Replay-Rendering.\n" +
-        $"/getskin - den im gerenderten Video verwendeten Skin herunterladen.\n" +
-        $"/settings - Renderer-Einstellungen.\n" +
-        $"/setskin - deinen Skin an den Bot senden.\n" +
-        $"/info - letzte Infos zu deinem osu!-Profil vom Bot.\n" +
-        $"/calc [Statistik oder Accuracy] [Mods] - PP-Rechner für die ausgewählte Map; das Format hängt vom Modus ab.\n" +
-        $"\n" +
-        $"Wenn du einen Beatmap-Link sendest, schickt der Bot kurze Map-Infos.\n" +
-        $"Um das zu verhindern, hänge ein Minus ans Linkende ('-').\n" +
-        $"Wenn du eine .osr-Replay-Datei sendest, zeigt der Bot eine Karte mit Spieler, Beatmap und pp.\n" +
-        $"\n" +
-        $"Fragen und Vorschläge: @Shoukkoo</blockquote>";
-
     public string command_last => Shared.CommandLast + " abgeschlossen";
+    public string last_ppIfFc => "{}pp bei FC mit {}%";
+    public string last_globalRank => "Global #{}";
 
     public string command_set =>
         "Du bist jetzt <b>{}</b>, {}pp💪\n" +
@@ -80,7 +141,6 @@ public sealed class Deutsch : ILocalization
         "⏱️{}  ⏱️{}\n" +
         "</pre>";
 
-    public string command_userbest => Shared.CommandUserBest;
 
     public string command_set_usage => "Beispiele:\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
     public string command_mode_usage => "Beispiele:\n<b>/mode osu</b>\n<b>/mode mania</b>";
@@ -156,7 +216,8 @@ public sealed class Deutsch : ILocalization
     public string error_excludeListAlreadyContainsThisId => "Dieser Benutzer ist bereits aus /chatstats ausgeschlossen";
     public string error_userWasNotExcluded => "Dieser Benutzer war nicht aus /chatstats ausgeschlossen";
     public string error_beatmapNotFound => "Beatmap nicht gefunden";
-    public string error_dontUseTelegramUsername => "Du musst den Benutzernamen des osu! Spielers eingeben.";
+    public string error_mentionNotLinked =>
+        "Ich weiß nicht, welcher osu!-Account zu {} gehört. Er lässt sich mit /set verknüpfen, oder gib den Benutzernamen des osu!-Spielers ein.";
     public string error_osuServerUnavailable =>
         $"{error_baseMessage}\nDie osu!-Server sind vorübergehend nicht erreichbar. Bitte später erneut versuchen.";
 
@@ -280,10 +341,6 @@ public sealed class Deutsch : ILocalization
     public string replayRender_finishedWithLink => "Render abgeschlossen.\n<a href=\"{}\">Videolink</a>";
     public string replayRender_skinDownload => "\n<a href=\"{}\">Skin herunterladen</a>";
     public string replayRender_defaultSkin => "\nDer integrierte Standardskin wurde verwendet.";
-    public string getSkin_replyToRender => "Antworte mit diesem Befehl auf ein nach /render gesendetes Video.";
-    public string getSkin_defaultSkin => "Für dieses Rendering wurde der integrierte Standardskin verwendet; es gibt keine Skin-Datei zum Herunterladen.";
-    public string getSkin_notFound => "Der Skin-Link wurde in diesem Video nicht gefunden oder ist nicht mehr verfügbar.";
-    public string getSkin_downloadError => "Der Skin konnte nicht vom Render-Server heruntergeladen werden.";
     public string replayRender_cancelled => "Render abgebrochen.";
     public string replayRender_beatmapLengthTooLong => "Die Karte in diesem Replay dauert zu lange. Probiere eine Karte aus, die weniger als 30 Minuten dauert. Für den experimentellen Renderer ist die Obergrenze auf 20 Minuten festgelegt.";
 

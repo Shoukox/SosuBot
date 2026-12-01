@@ -9,6 +9,7 @@ using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using SosuBot.Graphics.Models;
 using static SosuBot.Graphics.CardDrawing;
+using static SosuBot.Graphics.ScoreFormat;
 
 namespace SosuBot.Graphics;
 
@@ -20,11 +21,11 @@ namespace SosuBot.Graphics;
 public sealed class ReplayCardGenerator
 {
     public const int Width = 1080;
-    public const int Height = 620;
-    private const int HeaderHeight = 300;
+    public const int Height = 640;
+    internal const int HeaderHeight = 300;
     private const int Margin = 40;
 
-    private static readonly Color FallbackTint = Color.ParseHex("1B2D36");
+    internal static readonly Color FallbackTint = Color.ParseHex("1B2D36");
 
     private readonly FontFamily _extraBold = CardFonts.Shared.ExtraBold;
 
@@ -51,7 +52,7 @@ public sealed class ReplayCardGenerator
     }
 
     /// <summary>The blurred cover behind the beatmap part, a solid panel in the cover's colour under the play.</summary>
-    private static void DrawBackground(IImageProcessingContext context, Image<Rgba32>? cover, Color tint)
+    internal static void DrawBackground(IImageProcessingContext context, Image<Rgba32>? cover, Color tint)
     {
         context.Fill(tint);
         if (cover is not null)
@@ -80,7 +81,7 @@ public sealed class ReplayCardGenerator
             new RectangularPolygon(0, 0, Width, HeaderHeight));
     }
 
-    private void DrawHeader(IImageProcessingContext context, ReplayCardData data)
+    internal void DrawHeader(IImageProcessingContext context, ReplayCardData data)
     {
         // Title and artist.
         Font titleFont = Fit(data.Title, _extraBold, 46, 30, Width - 2 * Margin);
@@ -159,7 +160,7 @@ public sealed class ReplayCardGenerator
         }
 
         Font starFont = _extraBold.CreateFont(24);
-        starX += 8 + DrawText(context, Number(data.StarRating, "0.00"), starFont, Color.White, starX + 4, starsY,
+        starX += 8 + DrawText(context, Stars(data.StarRating), starFont, Color.White, starX + 4, starsY,
             VerticalAlignment.Center) + 20;
 
         Font modFont = _extraBold.CreateFont(20);
@@ -181,15 +182,17 @@ public sealed class ReplayCardGenerator
 
         painter.DrawPillRow(context, 444,
         [
-            ("Accuracy", $"{Number(data.AccuracyPercent, "0.00")}%"),
+            ("Accuracy", $"{Accuracy(data.AccuracyPercent)}%"),
             ("Combo", $"{data.Combo}x/{data.MaxCombo}x"),
             .. data.Hits.Select(hit => (hit.Label, hit.Count.ToString(CultureInfo.InvariantCulture)))
         ]);
+        (string Text, Color Color) grade = GradeWithColor(data.Rank);
         painter.DrawPillRow(context, 536,
         [
-            ("PP", Pp(data.Pp)),
-            ("FC", Pp(data.FullComboPp)),
-            ("SS", Pp(data.PerfectPp))
+            new Pill("Rank", grade.Text, grade.Color),
+            new Pill("PP", Pp(data.Pp)),
+            new Pill("FC", Pp(data.FullComboPp)),
+            new Pill("SS", Pp(data.PerfectPp))
         ]);
     }
 
@@ -242,7 +245,7 @@ public sealed class ReplayCardGenerator
     }
 
     /// <summary>A dark tint of the cover's average colour for the lower panel.</summary>
-    private static Color PanelTint(Image<Rgba32> cover)
+    internal static Color PanelTint(Image<Rgba32> cover)
     {
         using Image<Rgba32> pixel = cover.Clone(image => image.Resize(1, 1));
         Rgba32 average = pixel[0, 0];

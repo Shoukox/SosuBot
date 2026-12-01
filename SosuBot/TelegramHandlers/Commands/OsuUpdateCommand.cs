@@ -1,5 +1,6 @@
-﻿using Microsoft.Extensions.Caching.Hybrid;
-using Microsoft.Extensions.DependencyInjection;
+﻿using SosuBot.Shared;
+using SosuBot.Helpers.OutputText;
+using Microsoft.Extensions.Caching.Hybrid;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
@@ -15,49 +16,38 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class OsuUpdateCommand : CommandBase<Message>
+public sealed class OsuUpdateCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BotContext database, HybridCache cache) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/info", "/update", "/upd", "/up"];
     public static readonly string Description = "[user] обновить информацию об игроке";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private BotContext _database = null!;
-    private HybridCache _cache = null!;
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly BotContext _database = database;
+    private readonly HybridCache _cache = cache;
 
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _cache = Context.ServiceProvider.GetRequiredService<HybridCache>();
-    }
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
 
         OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_userNotSetHimself);
+            await Context.Reply.SendAsync(language.error_userNotSetHimself);
             return;
         }
 
-
-        // Fake 500ms wait
-        await Task.Delay(500);
         var parameters = Context.Update.Text!.GetCommandParameters()!;
         if (parameters.Length != 0)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_argsLength + $"\n{language.update_onlyInfoAllowed}");
+            await Context.Reply.SendAsync(language.error_argsLength + $"\n{language.update_onlyInfoAllowed}");
             return;
         }
 
         string cacheKey = $"osuinfo:{osuUserInDatabase.OsuUserId}:{language.last_humanizerCulture}";
         if (await _cache.GetOrCreateAsync<string>(cacheKey, null!, new() { Flags = HybridCacheEntryFlags.DisableUnderlyingData }) is { } sendMessage)
         {
-            await waitMessage.EditAsync(Context.BotClient, sendMessage);
+            await Context.Reply.SendAsync(sendMessage);
             return;
         }
 
@@ -68,14 +58,14 @@ public sealed class OsuUpdateCommand : CommandBase<Message>
                 UserHelper.GetUserProfileUrlWrappedInUsernameString((int)osuUserInDatabase.OsuUserId, osuUserInDatabase.OsuUsername)
             ]) + "\n" +
             language.update_info_lastUpdate.Fill([
-                DateTime.UtcNow.ChangeTimezone(Helpers.Country.Uzbekistan).ToString(),
+                TashkentTime.Now.ToString(),
                 language.daily_stats_tashkent_time
             ]) + "\n\n";
 
         if (uzbekPlayer)
         {
             sendMessage += language.update_info_trackingSince.Fill([
-                userScores.MinBy(m => m.ScoreJson.EndedAt)!.ScoreJson.EndedAt!.Value.ChangeTimezone(Helpers.Country.Uzbekistan).ToString("dd.MM.yyyy HH:mm:ss"),
+                TashkentTime.Of(userScores.MinBy(m => m.ScoreJson.EndedAt)!.ScoreJson.EndedAt!.Value).ToString("dd.MM.yyyy HH:mm:ss"),
                 language.daily_stats_tashkent_time
             ]) + "\n";
             sendMessage += language.update_info_trackedScoresSince.Fill([$"{userScores.Count}"]) + "\n";
@@ -85,7 +75,7 @@ public sealed class OsuUpdateCommand : CommandBase<Message>
             {
                 sendMessage += language.update_info_lastScoreAt.Fill([
                     $"{OsuConstants.BaseScoreUrl}{newestScore.ScoreId}",
-                    newestScore.ScoreJson.EndedAt!.Value.ChangeTimezone(Helpers.Country.Uzbekistan).ToString("dd.MM.yyyy HH:mm:ss"),
+                    TashkentTime.Of(newestScore.ScoreJson.EndedAt!.Value).ToString("dd.MM.yyyy HH:mm:ss"),
                     language.daily_stats_tashkent_time
                 ]) + "\n";
             }
@@ -97,7 +87,7 @@ public sealed class OsuUpdateCommand : CommandBase<Message>
         string playerRuleset = osuUserInDatabase.OsuMode.ToRuleset();
         GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(osuUserInDatabase.OsuUserId, ScoreType.Best, new() { Limit = 200, Mode = playerRuleset });
         Score[] timeSortedUserBestScores = userBestScores!.Scores.Where(m => m.EndedAt > DateTime.UtcNow.Date.AddDays(-DateTime.UtcNow.Date.Day + 1)).ToArray();
-        sendMessage += language.update_info_newTopPlaysThisMonth.Fill([$"{timeSortedUserBestScores.Length}", playerRuleset.ParseRulesetToGamemode()]) + "\n";
+        sendMessage += language.update_info_newTopPlaysThisMonth.Fill([$"{timeSortedUserBestScores.Length}", osuUserInDatabase.OsuMode.ToGamemode()]) + "\n";
         sendMessage += language.update_info_detailedStats.Fill([$"https://ameobea.me/osutrack/user/{osuUserInDatabase!.OsuUsername}"]) + "\n\n";
 
         Score[] lastBestScores = userBestScores!.Scores.OrderByDescending(m => m.EndedAt).ToArray();
@@ -109,8 +99,8 @@ public sealed class OsuUpdateCommand : CommandBase<Message>
             {
                 sendMessage += language.update_info_lastTopScoresEntry.Fill([
                         $"{userBestScores.Scores.IndexOf(lastBestScores[i]) + 1}",
-                        _scoreHelper.GetScoreUrlWrappedInString(lastBestScores[i].Id.GetValueOrDefault(0), $"{_scoreHelper.GetFormattedNumConsideringNull(lastBestScores[i].Pp, format: "N0")}pp"),
-                        lastBestScores[i].EndedAt!.Value.ChangeTimezone(Helpers.Country.Uzbekistan).ToString("dd.MM.yyyy HH:mm:ss"),
+                        ScoreText.Link(lastBestScores[i].Id.GetValueOrDefault(0), $"{_scoreHelper.GetFormattedNumConsideringNull(lastBestScores[i].Pp, format: "N0")}pp"),
+                        TashkentTime.Of(lastBestScores[i].EndedAt!.Value).ToString("dd.MM.yyyy HH:mm:ss"),
                         language.daily_stats_tashkent_time
                     ]) + "\n";
             }
@@ -118,7 +108,7 @@ public sealed class OsuUpdateCommand : CommandBase<Message>
 
         await _cache.SetAsync(cacheKey, sendMessage, new() { Expiration = TimeSpan.FromHours(2) });
 
-        await waitMessage.EditAsync(Context.BotClient, sendMessage);
+        await Context.Reply.SendAsync(sendMessage);
     }
 }
 

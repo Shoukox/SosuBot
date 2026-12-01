@@ -1,10 +1,11 @@
-using Microsoft.Extensions.DependencyInjection;
+using SosuBot.Shared;
 using Microsoft.Extensions.Logging;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Models;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
+using SosuBot.Helpers;
 using SosuBot.Localization;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
@@ -13,58 +14,40 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public class GetDailyStatisticsCommand : CommandBase<Message>
+public class GetDailyStatisticsCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BotContext database, ILogger<GetDailyStatisticsCommand> logger) : CommandBase<Message>
 {
     protected const string DateFormat = "dd.MM.yyyy";
 
     public static readonly string[] Commands = ["/daily_stats", "/get"];
     public static readonly string Description = "показать дневную статистику";
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ILogger<GetDailyStatisticsCommand> _logger = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _logger = Context.ServiceProvider.GetRequiredService<ILogger<GetDailyStatisticsCommand>>();
-    }
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ILogger<GetDailyStatisticsCommand> _logger = logger;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
         ILocalization language = Context.GetLocalization();
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
-        await Task.Delay(500);
+        await Context.Reply.WaitAsync();
 
         string[] parameters = Context.Update.Text!.GetCommandParameters() ?? [];
         string sendText;
         if (parameters.Length == 0 && !UsesImplicitPeriod)
         {
-            await waitMessage.EditAsync(Context.BotClient, GetUsageText(language));
+            await Context.Reply.SendAsync(GetUsageText(language));
             return;
         }
 
-        string? ruleset = TextHelper.GetPlaymodeFromParameters(parameters, out parameters)?.ToRuleset();
-        if (ruleset is null && parameters.Length > 0)
+        Playmode playmode = Playmode.Osu;
+        int modeIndex = Array.FindIndex(parameters, parameter => Modes.TryParse(parameter, out _));
+        if (modeIndex >= 0)
         {
-            ruleset = parameters[0].ParseToRuleset();
-            if (ruleset is not null)
-                parameters = parameters[1..];
+            Modes.TryParse(parameters[modeIndex], out playmode);
+            parameters = [..parameters[..modeIndex], ..parameters[(modeIndex + 1)..]];
         }
-        ruleset ??= Ruleset.Osu;
 
         DateTime? rangeStart;
         DateTime? rangeEnd;
@@ -72,7 +55,7 @@ public class GetDailyStatisticsCommand : CommandBase<Message>
         {
             if (parameters.Length != 0)
             {
-                await waitMessage.EditAsync(Context.BotClient, GetUsageText(language));
+                await Context.Reply.SendAsync(GetUsageText(language));
                 return;
             }
 
@@ -89,11 +72,10 @@ public class GetDailyStatisticsCommand : CommandBase<Message>
         }
         else
         {
-            await waitMessage.EditAsync(Context.BotClient, GetUsageText(language));
+            await Context.Reply.SendAsync(GetUsageText(language));
             return;
         }
 
-        Playmode playmode = ruleset.ParseRulesetToPlaymode();
         List<DailyStatistics> dailyStats = rangeStart is { } start && rangeEnd is { } end
             ? _database.DailyStatistics
                 .Where(statistics => statistics.DayOfStatistic >= start &&
@@ -111,24 +93,20 @@ public class GetDailyStatisticsCommand : CommandBase<Message>
             aggregatedStats.Scores.All(score => score.ScoreJson.ModeInt != (int)playmode))
         {
             sendText = (rangeStart is not null && !UsesImplicitPeriod) ? GetUsageText(language) : language.error_noRecords;
-            await waitMessage.EditAsync(Context.BotClient, sendText);
+            await Context.Reply.SendAsync(sendText);
             return;
         }
 
         sendText = await _scoreHelper.GetDailyStatisticsSendText(
             playmode, aggregatedStats, _osuApiV2, language, rangeStart, rangeEnd);
-        await waitMessage.EditAsync(Context.BotClient, sendText);
+        await Context.Reply.SendAsync(sendText);
     }
 
     protected virtual bool UsesImplicitPeriod => false;
 
     protected virtual DateTime GetImplicitPeriodStart(DateTime today) => today;
 
-    protected static DateTime GetTashkentToday()
-    {
-        TimeZoneInfo tashkent = TimeZoneInfo.FindSystemTimeZoneById("Asia/Tashkent");
-        return TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tashkent).Date;
-    }
+    protected static DateTime GetTashkentToday() => TashkentTime.Today;
 
     protected static DateTime StartOfWeek(DateTime date)
     {

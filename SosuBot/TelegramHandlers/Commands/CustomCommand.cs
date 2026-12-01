@@ -1,6 +1,7 @@
-﻿using Microsoft.Data.Sqlite;
+﻿using SosuBot.Shared;
+using SosuBot.Helpers.OutputText;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using osu.Game.Rulesets.Osu.Mods;
@@ -12,7 +13,6 @@ using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
-using SosuBot.Helpers.Types;
 using SosuBot.Localization;
 using SosuBot.Localization.Languages;
 using SosuBot.PerformanceCalculator;
@@ -24,11 +24,10 @@ using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
-using Country = SosuBot.Helpers.Country;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class CustomCommand : CommandBase<Message>
+public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, BeatmapsService beatmapsService, BotContext database, ILogger<CustomCommand> logger, IPerformanceCalculator performanceCalculator, ChatModerationService chatModerationService) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/c"];
     public static readonly string Description = "служебные команды администратора";
@@ -140,27 +139,14 @@ public sealed class CustomCommand : CommandBase<Message>
         </tg-button-row>
         """;
 
-    private AiChatResponder _aiChatResponder = null!;
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private BeatmapsService _beatmapsService = null!;
-    private BotContext _database = null!;
-    private ILogger<CustomCommand> _logger = null!;
-    private IPerformanceCalculator _performanceCalculator = null!;
-    private ChatModerationService _chatModerationService = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _aiChatResponder = Context.ServiceProvider.GetRequiredService<AiChatResponder>();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _beatmapsService = Context.ServiceProvider.GetRequiredService<BeatmapsService>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _logger = Context.ServiceProvider.GetRequiredService<ILogger<CustomCommand>>();
-        _performanceCalculator = Context.ServiceProvider.GetRequiredService<IPerformanceCalculator>();
-        _chatModerationService = Context.ServiceProvider.GetRequiredService<ChatModerationService>();
-    }
+    private readonly AiChatResponder _aiChatResponder = aiChatResponder;
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly BeatmapsService _beatmapsService = beatmapsService;
+    private readonly BotContext _database = database;
+    private readonly ILogger<CustomCommand> _logger = logger;
+    private readonly IPerformanceCalculator _performanceCalculator = performanceCalculator;
+    private readonly ChatModerationService _chatModerationService = chatModerationService;
 
     public override async Task ExecuteAsync()
     {
@@ -175,7 +161,7 @@ public sealed class CustomCommand : CommandBase<Message>
         var parameters = Context.Update.Text!.GetCommandParameters()!;
         if (parameters.Length == 0)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, Context.GetLocalization().custom_usage);
+            await Context.Reply.SendAsync(Context.GetLocalization().custom_usage);
             return;
         }
 
@@ -200,7 +186,7 @@ public sealed class CustomCommand : CommandBase<Message>
 
         if (parameters[0].Equals("markdown", StringComparison.OrdinalIgnoreCase))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, MarkdownExamples, parseMode: ParseMode.MarkdownV2);
+            await Context.Reply.SendAsync(MarkdownExamples, parseMode: ParseMode.MarkdownV2);
             return;
         }
 
@@ -217,9 +203,9 @@ public sealed class CustomCommand : CommandBase<Message>
                 new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
 
             if (parameters.Length >= 2 && parameters[1] == "text")
-                await Context.Update.ReplyAsync(Context.BotClient, result);
+                await Context.Reply.SendAsync(result);
             else
-                await Context.Update.ReplyDocumentAsync(Context.BotClient, TextHelper.TextToStream(result));
+                await Context.Reply.SendDocumentAsync(TextHelper.TextToStream(result));
         }
         else if (parameters[0] == "test")
         {
@@ -237,28 +223,28 @@ public sealed class CustomCommand : CommandBase<Message>
                 Formatting.Indented,
                 new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
 
-            await Context.Update.ReplyAsync(Context.BotClient, result);
+            await Context.Reply.SendAsync(result);
         }
         else if (parameters[0] == "countryflag")
         {
-            await Context.Update.ReplyAsync(Context.BotClient, UserHelper.CountryCodeToFlag(parameters[1]));
+            await Context.Reply.SendAsync(UserHelper.CountryCodeToFlag(parameters[1]));
         }
         else if (parameters[0] == "ai")
         {
             // Everything after "ai", line breaks included; a bare "/c ai" in reply to a message asks about it.
-            string prompt = Services.Ai.AiChatMemory.ExtractAiCommandPrompt(Context.Update.Text!) ?? "";
+            string prompt = Services.Ai.AiChatMemory.ExtractAiCommandPrompt(AiChatMemory.TextWithLinks(Context.Update)!) ?? "";
             await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, _database,
                 Context.CancellationToken);
         }
         else if (parameters[0] == "slavik")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
 
             var countPlayersFromRanking = 100;
             var countBestScoresPerPlayer = 200;
 
-            List<UserStatistics>? uzOsuStdUsers = await OsuApiHelper.GetUsersFromRanking(_osuApiV2, count: countPlayersFromRanking);
+            List<UserStatistics>? uzOsuStdUsers = await OsuRankings.GetCountryPlayersAsync(_osuApiV2, Playmode.Osu, count: countPlayersFromRanking);
 
             Task<GetUserScoresResponse?>[] getBestScoresTask = uzOsuStdUsers!.Select(m =>
                 _osuApiV2.Users.GetUserScores(m.User!.Id.Value, ScoreType.Best,
@@ -269,48 +255,42 @@ public sealed class CustomCommand : CommandBase<Message>
             Score[] uzBestScores = getBestScoresTask.SelectMany(m => m.Result!.Scores).ToArray();
 
             (string Key, Score)[] bestScoresByMods = uzBestScores
-                .GroupBy(m => string.Join("",
-                    _scoreHelper.GetModsText(m.Mods!.Where(mod =>
-                        !mod.Acronym!.Equals("CL", StringComparison.InvariantCultureIgnoreCase)).ToArray())))
+                .GroupBy(m => "+" + ModsText.Of(m.Mods))
                 .Select(m => (m.Key, m.MaxBy(s => s.Pp)!)).OrderByDescending(m => m.Item2.Pp).ToArray();
 
             var sendText = "";
             foreach ((string Key, Score) pair in bestScoresByMods)
             {
-                var lazer =
-                    pair.Item2.Mods!.Any(m => m.Acronym!.Equals("CL", StringComparison.InvariantCultureIgnoreCase))
-                        ? ""
-                        : "lazer";
+                var lazer = ModsText.ScoredOnStable(pair.Item2.Mods) ? "" : "lazer";
                 sendText +=
-                    $"{pair.Key} - max. {_scoreHelper.GetScoreUrlWrappedInString(pair.Item2.Id!.Value, $"{pair.Item2.Pp:N2}pp")}{lazer} by {UserHelper.GetUserProfileUrlWrappedInUsernameString(pair.Item2.UserId!.Value, pair.Item2.User!.Username!)}\n";
+                    $"{pair.Key} - max. {ScoreText.Link(pair.Item2.Id!.Value, $"{pair.Item2.Pp:N2}pp")}{lazer} by {UserHelper.GetUserProfileUrlWrappedInUsernameString(pair.Item2.UserId!.Value, pair.Item2.User!.Username!)}\n";
             }
 
-            await waitMessage.EditAsync(Context.BotClient, sendText, splitValue: "\n");
+            await Context.Reply.SendAsync(sendText, splitValue: "\n");
         }
         else if (parameters[0] == "add-daily-stats-from-last")
         {
-            ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
 
-            DailyStatistics dailyStats = _database.DailyStatistics.OrderBy(m => m.Id).Last();
-            Task<(int newUsers, int newScores, int newBeatmaps)>[] resultTasks =
-            [
-                _scoreHelper.UpdateDailyStatisticsFromLast(_osuApiV2, Playmode.Osu, dailyStats),
-                _scoreHelper.UpdateDailyStatisticsFromLast(_osuApiV2, Playmode.Taiko, dailyStats),
-                _scoreHelper.UpdateDailyStatisticsFromLast(_osuApiV2, Playmode.Catch, dailyStats),
-                _scoreHelper.UpdateDailyStatisticsFromLast(_osuApiV2, Playmode.Mania, dailyStats)
-            ];
+            // Fills today's statistics from the players' recent scores, by the same rules as the observer.
+            DateTime today = TashkentTime.Today;
+            DailyStatistics dailyStats = await DailyScores.OfDayAsync(_database, today, Context.CancellationToken);
+            var lines = new List<string>();
+            foreach (Playmode mode in Enum.GetValues<Playmode>())
+            {
+                DailyScoresAdded added = await DailyScores.AddAsync(_database, dailyStats,
+                    await RecentCountryScoresAsync(mode, today), Context.CancellationToken);
+                // Saved per mode: the next mode looks up the players added by this one.
+                await _database.SaveChangesAsync(Context.CancellationToken);
+                lines.Add($"{mode.ToGamemode()} newUsers: {added.Players} | newScores:{added.Scores} | newBeatmaps:{added.Beatmaps}");
+            }
 
-            await waitMessage.EditAsync(Context.BotClient,
-                $"osu!std newUsers: {resultTasks[0].Result.newUsers} | newScores:{resultTasks[0].Result.newScores} | newBeatmaps:{resultTasks[0].Result.newBeatmaps}\n" +
-                $"osu!taiko newUsers: {resultTasks[1].Result.newUsers} | newScores:{resultTasks[1].Result.newScores} | newBeatmaps:{resultTasks[1].Result.newBeatmaps}\n" +
-                $"osu!catch newUsers: {resultTasks[2].Result.newUsers} | newScores:{resultTasks[2].Result.newScores} | newBeatmaps:{resultTasks[2].Result.newBeatmaps}\n" +
-                $"osu!mania newUsers: {resultTasks[3].Result.newUsers} | newScores:{resultTasks[3].Result.newScores} | newBeatmaps:{resultTasks[3].Result.newBeatmaps}");
+            await Context.Reply.SendAsync(string.Join('\n', lines));
         }
         else if (parameters[0] == "fix-daily-stats")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
             DailyStatistics dailyStatistics = _database.DailyStatistics.OrderBy(m => m.Id).Last();
             var passedStdScores = dailyStatistics.Scores.Where(m => m.ScoreJson.ModeInt == (int)Playmode.Osu).ToList();
             var removed = dailyStatistics.Scores.RemoveAll(m =>
@@ -320,11 +300,11 @@ public sealed class CustomCommand : CommandBase<Message>
             /*
              * 23.10.2025 02:00 UTC => alles bis 23.10.2025 07:00 UZ
              */
-            DateTime tashkentToday = DateTime.UtcNow.ChangeTimezone(Country.Uzbekistan).Date;
+            DateTime tashkentToday = TashkentTime.Now.Date;
             _logger.LogInformation(tashkentToday.ToString("g"));
             removed += dailyStatistics.Scores.RemoveAll(m =>
-                m.ScoreJson.EndedAt!.Value.ChangeTimezone(Country.Uzbekistan) < tashkentToday);
-            await waitMessage.EditAsync(Context.BotClient, $"Scores removed: {removed}");
+                TashkentTime.Of(m.ScoreJson.EndedAt!.Value) < tashkentToday);
+            await Context.Reply.SendAsync($"Scores removed: {removed}");
         }
         else if (parameters[0] == "test1")
         {
@@ -347,7 +327,7 @@ public sealed class CustomCommand : CommandBase<Message>
             });
             sw.Stop();
 
-            await Context.Update.ReplyAsync(Context.BotClient, $"pp calculation of {count} scores: {sw.ElapsedMilliseconds}ms");
+            await Context.Reply.SendAsync($"pp calculation of {count} scores: {sw.ElapsedMilliseconds}ms");
         }
         else if (parameters[0] == "fix28112025_distinctscores")
         {
@@ -355,7 +335,7 @@ public sealed class CustomCommand : CommandBase<Message>
             DailyStatistics lastDbDailyStats = _database.DailyStatistics.OrderBy(m => m.Id).Last();
             int oldCount = lastDbDailyStats.Scores.Count;
             lastDbDailyStats.Scores = lastDbDailyStats.Scores.DistinctBy(m => m.ScoreId).ToList();
-            await Context.Update.ReplyAsync(Context.BotClient, $"Scores old count: {oldCount}\nScores new count: {lastDbDailyStats.Scores.Count}");
+            await Context.Reply.SendAsync($"Scores old count: {oldCount}\nScores new count: {lastDbDailyStats.Scores.Count}");
         }
         else if (parameters[0] == "add-from-sqlite")
         {
@@ -459,13 +439,12 @@ public sealed class CustomCommand : CommandBase<Message>
                 await _database.SaveChangesAsync();
             }
 
-            await Context.Update.ReplyAsync(Context.BotClient,
-                $"Added osuUsers: {addedOsuUsers}\nAdded telegramChats: {addedTelegramChats}");
+            await Context.Reply.SendAsync($"Added osuUsers: {addedOsuUsers}\nAdded telegramChats: {addedTelegramChats}");
         }
         else if (parameters[0] == "fix-daily-stats19122025")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
 
             var scores = _database.ScoreEntity.ToList();
             foreach (ScoreEntity? score in scores)
@@ -479,7 +458,7 @@ public sealed class CustomCommand : CommandBase<Message>
                 user.UserId = user.UserJson.Id!.Value;
             }
 
-            await waitMessage.EditAsync(Context.BotClient, $"Done");
+            await Context.Reply.SendAsync($"Done");
         }
         else if (parameters[0] == "test2912")
         {
@@ -495,7 +474,7 @@ public sealed class CustomCommand : CommandBase<Message>
         else if (parameters[0] == "remove_left_chatmembers")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
 
             var chats = _database.TelegramChats.Where(m => m.ChatMembers != null && m.ChatId < 0).ToList();
             var chatsToDelete = new List<TelegramChat>();
@@ -527,7 +506,7 @@ public sealed class CustomCommand : CommandBase<Message>
             _database.TelegramChats.RemoveRange(chatsToDelete);
 
             await _database.SaveChangesAsync();
-            await waitMessage.EditAsync(Context.BotClient, $"Done");
+            await Context.Reply.SendAsync($"Done");
         }
         else if (parameters[0] == "fix_user_entities10012026")
         {
@@ -549,18 +528,18 @@ public sealed class CustomCommand : CommandBase<Message>
         else if (parameters[0] == "fix_lang0103")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
             foreach (TelegramChat chat in _database.TelegramChats)
             {
                 chat.LanguageCode = Localization.Language.Russian;
             }
             await _database.SaveChangesAsync();
-            await waitMessage.EditAsync(Context.BotClient, $"Done");
+            await Context.Reply.SendAsync($"Done");
         }
         else if (parameters[0] == "remove_left_chatmembers")
         {
             ILocalization language = new Russian();
-            Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+            await Context.Reply.WaitAsync();
 
             foreach (TelegramChat chat in _database.TelegramChats)
             {
@@ -587,7 +566,7 @@ public sealed class CustomCommand : CommandBase<Message>
             }
 
             await _database.SaveChangesAsync();
-            await waitMessage.EditAsync(Context.BotClient, $"Done");
+            await Context.Reply.SendAsync($"Done");
         }
     }
 
@@ -603,8 +582,31 @@ public sealed class CustomCommand : CommandBase<Message>
         catch (ApiRequestException exception)
         {
             _logger.LogWarning(exception, "[/c rich] Telegram refused the rich message");
-            await Context.Update.ReplyAsync(Context.BotClient,
-                Context.GetLocalization().custom_richFailed.Fill([exception.Message.EncodeHtml()!]));
+            await Context.Reply.SendAsync(Context.GetLocalization().custom_richFailed.Fill([exception.Message.EncodeHtml()!]));
         }
+    }
+
+    /// <summary>Today's passed scores of the community's players in a mode, from their recent scores.</summary>
+    private async Task<List<(Score Score, OsuApi.BanchoV2.Users.Models.User Player)>> RecentCountryScoresAsync(Playmode mode, DateTime day)
+    {
+        List<UserStatistics> players =
+            await OsuRankings.GetCountryPlayersAsync(_osuApiV2, mode, token: Context.CancellationToken) ?? [];
+        var scores = new List<(Score Score, OsuApi.BanchoV2.Users.Models.User Player)>();
+        for (var i = 0; i < players.Count; i++)
+        {
+            if (i > 0 && i % 100 == 0)
+                await Task.Delay(10_000, Context.CancellationToken);
+
+            OsuApi.BanchoV2.Users.Models.User player = players[i].User!;
+            GetUserScoresResponse? recent = await _osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Recent,
+                new GetUserScoreQueryParameters { Limit = 200, Mode = mode.ToRuleset(), IncludeFails = 0 });
+            foreach (Score score in recent?.Scores ?? [])
+            {
+                if (DailyScores.IsOfDay(score, day))
+                    scores.Add((score with { ModeInt = (int)mode }, player));
+            }
+        }
+
+        return scores;
     }
 }

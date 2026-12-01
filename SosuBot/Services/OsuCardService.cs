@@ -1,9 +1,10 @@
 using Microsoft.Extensions.Logging;
 using OsuApi.BanchoV2;
+using OsuApi.BanchoV2.Clients.Beatmaps.HttpIO;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
-using SosuBot.Calculators.Official;
+using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Graphics;
@@ -25,7 +26,7 @@ public sealed class OsuCardService
     private readonly CachingHelper _cachingHelper;
     private readonly ProfileCardGenerator _cardGenerator;
     private readonly PlayerSkillCalculator _skillCalculator;
-    private readonly OfficialPerformanceHelper _officialPerformanceHelper;
+    private readonly PlayEvaluator _playEvaluator;
     private readonly OsuProfileImageService _profileImages;
     private readonly ILogger<OsuCardService> _logger;
 
@@ -35,7 +36,7 @@ public sealed class OsuCardService
         CachingHelper cachingHelper,
         ProfileCardGenerator cardGenerator,
         PlayerSkillCalculator skillCalculator,
-        OfficialPerformanceHelper officialPerformanceHelper,
+        PlayEvaluator playEvaluator,
         OsuProfileImageService profileImages,
         ILogger<OsuCardService> logger)
     {
@@ -44,7 +45,7 @@ public sealed class OsuCardService
         _cachingHelper = cachingHelper;
         _cardGenerator = cardGenerator;
         _skillCalculator = skillCalculator;
-        _officialPerformanceHelper = officialPerformanceHelper;
+        _playEvaluator = playEvaluator;
         _profileImages = profileImages;
         _logger = logger;
     }
@@ -106,15 +107,18 @@ public sealed class OsuCardService
             if (score.BeatmapId is null || score.Accuracy is null || score.MaxCombo is null)
                 return null;
 
+            // rosu-pp still rates long beatmaps the official calculator leaves to this fallback.
+            double? evaluatedStarRating = null;
             try
             {
                 // The normal path is completely independent of CachingHelper and osu! API
                 // beatmap metadata: BeatmapsService reads the local .osu cache first, then
                 // downloads and stores the file when it is missing.
-                PlayerScoreSkillInput? cachedInput = await CreateCachedSkillInputAsync(score, playmode,
-                    cancellationToken);
+                (PlayerScoreSkillInput? cachedInput, double? starRating) = await CreateCachedSkillInputAsync(score,
+                    playmode, cancellationToken);
                 if (cachedInput is not null)
                     return cachedInput;
+                evaluatedStarRating = starRating;
 
                 _logger.LogDebug(
                     "Official local calculation returned no result for beatmap {BeatmapId}; using API metadata fallback",
@@ -131,7 +135,8 @@ public sealed class OsuCardService
                     score.BeatmapId);
             }
 
-            return await CreateApiMetadataFallbackSkillInputAsync(score, playmode, cancellationToken);
+            return await CreateApiMetadataFallbackSkillInputAsync(score, playmode, evaluatedStarRating,
+                cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -148,25 +153,41 @@ public sealed class OsuCardService
         }
     }
 
-    private async Task<PlayerScoreSkillInput?> CreateCachedSkillInputAsync(Score score, Playmode playmode,
-        CancellationToken cancellationToken)
+    /// <returns>The skill input, or none and the star rating the evaluation found anyway.</returns>
+    private async Task<(PlayerScoreSkillInput? Input, double? StarRating)> CreateCachedSkillInputAsync(Score score,
+        Playmode playmode, CancellationToken cancellationToken)
     {
         if (score.BeatmapId is null || score.Accuracy is null || score.MaxCombo is null)
-            return null;
+            return (null, null);
 
-        using Stream beatmap = await _beatmapsService.DownloadOrCacheBeatmapAsync(score.BeatmapId.Value,
-            score.Beatmap?.Checksum, cancellationToken);
-        BeatmapFileValues fileValues = ReadBeatmapValues(beatmap);
-        OfficialScoreCalculation scoreCalculation = await _officialPerformanceHelper.CalculateScoreAsync(
-            beatmap,
-            score,
-            playmode,
-            calculateCurrent: true,
-            cancellationToken: cancellationToken);
-        PPCalculationResult? calculation = scoreCalculation.Current;
+        BeatmapFileValues fileValues;
+        await using (Stream beatmap = await _beatmapsService.DownloadOrCacheBeatmapAsync(score.BeatmapId.Value,
+                         score.Beatmap?.Checksum, cancellationToken))
+            fileValues = ReadBeatmapValues(beatmap);
+
+        // The score's own beatmap object has no object counts; the file has them, which keeps long beatmaps off the
+        // official calculator without asking the osu! API.
+        var beatmapInfo = new BeatmapExtended
+        {
+            Id = score.BeatmapId,
+            Checksum = score.Beatmap?.Checksum,
+            MaxCombo = score.Beatmap?.MaxCombo,
+            ModeInt = fileValues.Mode,
+            CountCircles = fileValues.TotalObjectCount - fileValues.SliderCount,
+            CountSliders = fileValues.SliderCount,
+            CountSpinners = 0,
+            CS = fileValues.CircleSize,
+            AR = fileValues.ApproachRate,
+            Accuracy = fileValues.OverallDifficulty,
+            Drain = fileValues.DrainRate
+        };
+        PlayEvaluation evaluation = await _playEvaluator.EvaluateAsync(Play.FromScore(score, playmode), beatmapInfo,
+            cancellationToken);
+        // Skills need the official difficulty attributes; for long beatmaps the API metadata fallback takes over.
+        PPCalculationResult? calculation = evaluation.Official;
 
         if (calculation is null)
-            return null;
+            return (null, evaluation.StarRating);
 
         var difficulty = calculation.DifficultyAttributes;
         int playableObjectCount = Math.Max(calculation.BeatmapHitObjectsCount, fileValues.TotalObjectCount);
@@ -176,6 +197,8 @@ public sealed class OsuCardService
                                    double.IsFinite(calculation.SpeedChangeFactor)
             ? calculation.SpeedChangeFactor
             : 1;
+        // The calculator's AR and OD are before the rate; skills read them as the player sees them.
+        ModdedBeatmap modded = ModdedBeatmap.Of(beatmapInfo, playmode, (score.Mods ?? []).ToOsuMods(playmode));
 
         double aimDifficulty = 0;
         double speedDifficulty = 0;
@@ -189,16 +212,16 @@ public sealed class OsuCardService
             sliderCount = Math.Max(osuDifficulty.SliderCount, 0);
         }
 
-        return new PlayerScoreSkillInput
+        return (new PlayerScoreSkillInput
         {
             Mode = (OsuGameMode)(int)playmode,
             StarRating = difficulty.StarRating,
             AccuracyPercent = score.Accuracy.Value * 100,
             Bpm = fileValues.AverageBpm * speedChangeFactor,
-            CircleSize = calculation.CS,
-            ApproachRate = calculation.AR,
-            OverallDifficulty = calculation.OD,
-            DrainRate = calculation.HP,
+            CircleSize = modded.CircleSize,
+            ApproachRate = modded.ApproachRate,
+            OverallDifficulty = modded.OverallDifficulty,
+            DrainRate = modded.DrainRate,
             Combo = score.MaxCombo.Value,
             MaximumCombo = calculation.BeatmapMaxCombo,
             HitCircleCount = hitCircleCount,
@@ -211,11 +234,11 @@ public sealed class OsuCardService
             SpeedDifficulty = speedDifficulty,
             SpeedNoteCount = speedNoteCount,
             Mods = GetModAcronyms(score)
-        };
+        }, difficulty.StarRating);
     }
 
     private async Task<PlayerScoreSkillInput?> CreateApiMetadataFallbackSkillInputAsync(Score score, Playmode playmode,
-        CancellationToken cancellationToken)
+        double? evaluatedStarRating, CancellationToken cancellationToken)
     {
         if (score.BeatmapId is null || score.Accuracy is null || score.MaxCombo is null)
             return null;
@@ -227,12 +250,12 @@ public sealed class OsuCardService
         if (beatmap is null)
             return null;
 
-        string[] mods = GetModAcronyms(score);
-        LegacyBeatmapValues values = ApplyLegacyMods(beatmap, score.Beatmap?.DifficultyRating, playmode, mods);
+        ModdedBeatmap values = ModdedBeatmap.Of(beatmap, playmode, (score.Mods ?? []).ToOsuMods(playmode));
+        double starRating = evaluatedStarRating ?? await StarRatingWithModsAsync(score, beatmap, cancellationToken);
         return new PlayerScoreSkillInput
         {
             Mode = (OsuGameMode)(int)playmode,
-            StarRating = values.StarRating,
+            StarRating = starRating,
             AccuracyPercent = score.Accuracy.Value * 100,
             Bpm = values.Bpm,
             CircleSize = values.CircleSize,
@@ -243,137 +266,27 @@ public sealed class OsuCardService
             MaximumCombo = beatmap.MaxCombo ?? Math.Max(score.MaxCombo.Value, 1),
             HitCircleCount = beatmap.CountCircles ?? 0,
             SliderCount = beatmap.CountSliders ?? 0,
-            HitLength = beatmap.HitLength ?? 0,
+            HitLength = values.HitLengthSeconds,
             // ПРИБЛИЗИТЕЛЬНО: нет данных о паттерне/синкопации в DTO; taiko
             // per-mode values are unavailable, so no genuine Rhythm metric is calculated.
             AimDifficulty = 0,
             SpeedDifficulty = 0,
             SpeedNoteCount = 0,
-            Mods = mods
+            Mods = GetModAcronyms(score)
         };
     }
 
-    private static LegacyBeatmapValues ApplyLegacyMods(BeatmapExtended beatmap, double? scoreStarRating,
-        Playmode playmode, string[] mods)
+    /// <summary>The star rating with the score's mods in the score's mode; the beatmap's own when osu! does not answer.</summary>
+    private async Task<double> StarRatingWithModsAsync(Score score, BeatmapExtended beatmap,
+        CancellationToken cancellationToken)
     {
-        double stars = scoreStarRating ?? beatmap.DifficultyRating ?? 0;
-        double bpm = beatmap.BPM ?? 0;
-        double circleSize = beatmap.CS ?? 0;
-        double approachRate = beatmap.AR ?? 0;
-        double overallDifficulty = beatmap.Accuracy ?? 0;
-        double drainRate = beatmap.Drain ?? 0;
-
-        bool easy = HasAnyMod(mods, "EZ");
-        bool hardRock = HasAnyMod(mods, "HR");
-        bool doubleTime = HasAnyMod(mods, "DT", "NC");
-        bool halfTime = HasAnyMod(mods, "HT", "DC");
-
-        if (easy)
-        {
-            if (playmode != Playmode.Mania)
-                circleSize /= 2;
-            approachRate /= 2;
-            overallDifficulty /= 2;
-            drainRate /= 2;
-            if (playmode == Playmode.Catch)
-                stars /= 1.25;
-        }
-
-        if (hardRock)
-        {
-            if (playmode != Playmode.Mania)
-                circleSize *= 1.3;
-            approachRate = Math.Min(approachRate * 1.4, 10);
-            overallDifficulty = Math.Min(overallDifficulty * 1.4, 10);
-            drainRate = Math.Min(drainRate * 1.4, 10);
-            if (playmode == Playmode.Catch)
-                stars *= 1.13;
-        }
-
-        if (doubleTime)
-        {
-            bpm *= 1.5;
-            ApplyDoubleTimeDifficulty(playmode, ref approachRate, ref overallDifficulty);
-            stars *= playmode switch
-            {
-                Playmode.Taiko => 1.3,
-                Playmode.Catch or Playmode.Mania => 1.4,
-                _ => 1
-            };
-        }
-
-        if (halfTime)
-        {
-            bpm /= 1.33;
-            ApplyHalfTimeDifficulty(playmode, ref approachRate, ref overallDifficulty);
-            stars /= playmode switch
-            {
-                Playmode.Taiko => 1.2,
-                Playmode.Catch or Playmode.Mania => 1.25,
-                _ => 1
-            };
-        }
-
-        return new LegacyBeatmapValues(
-            StarRating: Math.Max(stars, 0),
-            Bpm: Math.Max(bpm, 0),
-            CircleSize: Math.Clamp(circleSize, 0, 11),
-            ApproachRate: Math.Clamp(approachRate, 0, 11),
-            OverallDifficulty: Math.Clamp(overallDifficulty, 0, 11),
-            DrainRate: Math.Clamp(drainRate, 0, 11));
+        Playmode mode = Modes.FromId(score.RulesetId) ?? Modes.FromOsu(beatmap.Mode, beatmap.ModeInt) ?? Playmode.Osu;
+        OsuStarRatings.Rating rating = await OsuStarRatings.GetAsync(_osuApi, beatmap.Id!.Value, mode, score.Mods,
+            _logger, cancellationToken);
+        return rating.Stars ?? score.Beatmap?.DifficultyRating ?? beatmap.DifficultyRating ?? 0;
     }
 
-    private static void ApplyDoubleTimeDifficulty(Playmode playmode, ref double approachRate,
-        ref double overallDifficulty)
-    {
-        if (playmode is Playmode.Osu or Playmode.Catch)
-        {
-            double arMilliseconds = approachRate < 6
-                ? 800 + (5 - approachRate) * 80
-                : 800 - (approachRate - 5) * 100;
-            approachRate = arMilliseconds <= 1200
-                ? 5 + (1200 - arMilliseconds) / 150
-                : 5 - (1200 - arMilliseconds) / 120;
-
-            double odMilliseconds = 53 - overallDifficulty * 4;
-            overallDifficulty = (79.5 - odMilliseconds) / 6;
-        }
-        else if (playmode == Playmode.Taiko)
-        {
-            double odMilliseconds = 33.33 - overallDifficulty * 2;
-            overallDifficulty = (49.5 - odMilliseconds) / 3;
-        }
-    }
-
-    private static void ApplyHalfTimeDifficulty(Playmode playmode, ref double approachRate,
-        ref double overallDifficulty)
-    {
-        if (playmode is Playmode.Osu or Playmode.Catch)
-        {
-            double arMilliseconds = approachRate < 6
-                ? 1600 + (5 - approachRate) * 160
-                : 1600 - (approachRate - 5) * 200;
-            approachRate = arMilliseconds <= 1200
-                ? 5 + (1200 - arMilliseconds) / 150
-                : 5 - (1200 - arMilliseconds) / 120;
-
-            double odMilliseconds = 106 - overallDifficulty * 8;
-            overallDifficulty = (79.5 - odMilliseconds) / 6;
-        }
-        else if (playmode == Playmode.Taiko)
-        {
-            double odMilliseconds = 66.66 - overallDifficulty * 4;
-            overallDifficulty = (49.5 - odMilliseconds) / 3;
-        }
-    }
-
-    private static string[] GetModAcronyms(Score score) => (score.Mods ?? [])
-        .Select(mod => mod.Acronym?.ToUpperInvariant())
-        .OfType<string>()
-        .ToArray();
-
-    private static bool HasAnyMod(string[] mods, params string[] acronyms) =>
-        mods.Any(mod => acronyms.Contains(mod, StringComparer.OrdinalIgnoreCase));
+    private static string[] GetModAcronyms(Score score) => Helpers.OutputText.ModsText.Acronyms(score.Mods);
 
     private static int GetSliderCount(Playmode playmode,
         osu.Game.Rulesets.Difficulty.DifficultyAttributes difficulty, BeatmapFileValues fileValues,
@@ -412,6 +325,8 @@ public sealed class OsuCardService
             bufferSize: 4096, leaveOpen: true);
         bool timingPointsSection = false;
         bool hitObjectsSection = false;
+        bool keyValueSection = false;
+        var settings = new Dictionary<string, float>(StringComparer.Ordinal);
         double bpmTotal = 0;
         int timingPointCount = 0;
         int sliderCount = 0;
@@ -427,11 +342,22 @@ public sealed class OsuCardService
             {
                 timingPointsSection = trimmed.Equals("[TimingPoints]", StringComparison.Ordinal);
                 hitObjectsSection = trimmed.Equals("[HitObjects]", StringComparison.Ordinal);
+                keyValueSection = trimmed is "[General]" or "[Difficulty]";
                 continue;
             }
 
             if (trimmed.Length == 0 || trimmed.StartsWith("//", StringComparison.Ordinal))
                 continue;
+
+            if (keyValueSection)
+            {
+                // "Mode: 0", "CircleSize:4": the difficulty settings ModdedBeatmap applies the mods to.
+                int colon = trimmed.IndexOf(':');
+                if (colon > 0 && float.TryParse(trimmed[(colon + 1)..].Trim(), NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out float setting))
+                    settings[trimmed[..colon].Trim()] = setting;
+                continue;
+            }
 
             if (timingPointsSection)
             {
@@ -488,28 +414,33 @@ public sealed class OsuCardService
             ? 0
             : Math.Max(0, (int)Math.Ceiling((lastObjectEndTime - firstObjectTime) / 1000));
 
+        float Setting(string key, float fallback) => settings.GetValueOrDefault(key, fallback);
+        float overallDifficulty = Setting("OverallDifficulty", 5);
         return new BeatmapFileValues(
             AverageBpm: averageBpm,
             HitLength: hitLength,
             SliderCount: sliderCount,
             LongNoteCount: longNoteCount,
-            TotalObjectCount: totalObjectCount);
+            TotalObjectCount: totalObjectCount,
+            Mode: (int)Setting("Mode", 0),
+            CircleSize: Setting("CircleSize", 5),
+            // Old beatmaps have no ApproachRate; osu! takes the OverallDifficulty then.
+            ApproachRate: Setting("ApproachRate", overallDifficulty),
+            OverallDifficulty: overallDifficulty,
+            DrainRate: Setting("HPDrainRate", 5));
     }
-
-    private sealed record LegacyBeatmapValues(
-        double StarRating,
-        double Bpm,
-        double CircleSize,
-        double ApproachRate,
-        double OverallDifficulty,
-        double DrainRate);
 
     private sealed record BeatmapFileValues(
         double AverageBpm,
         int HitLength,
         int SliderCount,
         int LongNoteCount,
-        int TotalObjectCount);
+        int TotalObjectCount,
+        int Mode,
+        float CircleSize,
+        float ApproachRate,
+        float OverallDifficulty,
+        float DrainRate);
 }
 
 public sealed record OsuCardGenerationResult(

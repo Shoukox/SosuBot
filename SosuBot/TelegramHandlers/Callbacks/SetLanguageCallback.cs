@@ -11,24 +11,18 @@ using Telegram.Bot.Types.Enums;
 
 namespace SosuBot.TelegramHandlers.Callbacks;
 
-public sealed class SetLanguageCallback : CommandBase<CallbackQuery>
+public sealed class SetLanguageCallback(BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "lang";
 
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
         if (!await TelegramHelper.IsGroupAdmin(Context.BotClient, Context.Update.Message!.Chat, Context.Update.From.Id))
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.group_onlyForAdmins, showAlert: true);
+            await Context.Reply.AnswerAsync(language.group_onlyForAdmins, showAlert: true);
             return;
         }
 
@@ -38,14 +32,14 @@ public sealed class SetLanguageCallback : CommandBase<CallbackQuery>
         var chatId = Context.Update.Message?.Chat.Id;
         if (chatId is null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
         TelegramChat? chat = await _database.TelegramChats.FindAsync(chatId.Value);
         if (chat is null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
@@ -63,7 +57,7 @@ public sealed class SetLanguageCallback : CommandBase<CallbackQuery>
             _ => new Russian()
         };
 
-        await Context.Update.Message!.EditAsync(Context.BotClient, selectedLocalization.settings_language_changedSuccessfully);
-        await Context.Update.AnswerAsync(Context.BotClient);
+        await Context.Reply.SendAsync(selectedLocalization.settings_language_changedSuccessfully);
+        await Context.Reply.AnswerAsync();
     }
 }

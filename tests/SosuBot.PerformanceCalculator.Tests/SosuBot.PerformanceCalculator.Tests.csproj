@@ -25,6 +25,8 @@
               Link="testdata/%(Filename)%(Extension)"
               CopyToOutputDirectory="PreserveNewest"
               CopyToPublishDirectory="PreserveNewest" />
+        <!-- Beatmaps of set 572809 (Gabriel Drop Kick), one per mode, for the PlayEvaluator tests. -->
+        <None Include="testdata/beatmaps/*.osu" CopyToOutputDirectory="PreserveNewest" />
     </ItemGroup>
 
 </Project>

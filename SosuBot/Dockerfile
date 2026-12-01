@@ -21,6 +21,7 @@ WORKDIR /src
 COPY ["Directory.Build.props", "./"]
 COPY ["SosuBot/SosuBot.csproj", "SosuBot/"]
 COPY ["SosuBot.Database/SosuBot.Database.csproj", "SosuBot.Database/"]
+COPY ["SosuBot.Shared/SosuBot.Shared.csproj", "SosuBot.Shared/"]
 COPY ["SosuBot.Graphics/SosuBot.Graphics.csproj", "SosuBot.Graphics/"]
 COPY ["SosuBot.Localization/SosuBot.Localization.csproj", "SosuBot.Localization/"]
 COPY ["SosuBot.PerformanceCalculator/SosuBot.PerformanceCalculator.csproj", "SosuBot.PerformanceCalculator/"]

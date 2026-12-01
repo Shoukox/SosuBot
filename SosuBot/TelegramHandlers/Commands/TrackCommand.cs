@@ -1,54 +1,34 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using OsuApi.BanchoV2;
-using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Localization;
+using SosuBot.Players;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
 using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class TrackCommand : CommandBase<Message>
+public sealed class TrackCommand(BotContext database, IOsuPlayerDirectory osuPlayers) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/track"];
     public static readonly string Description = "включить или выключить отслеживание игрока";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
+    private readonly BotContext _database = database;
 
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
-
 
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
-
-        // Fake 500ms wait
-        await Task.Delay(500);
+        await Context.Reply.WaitAsync();
 
         var parameters = Context.Update.Text!.GetCommandParameters()!;
         if (parameters.Length == 0)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.track_usage);
+            await Context.Reply.SendAsync(language.track_usage);
             return;
         }
 
@@ -63,14 +43,14 @@ public sealed class TrackCommand : CommandBase<Message>
                 .Where(subscription => subscription.ChatId == Context.Update.Chat.Id)
                 .ToArrayAsync(Context.CancellationToken);
             _database.TrackedPlayerSubscriptions.RemoveRange(subscriptions);
-            await waitMessage.EditAsync(Context.BotClient, language.track_cleared);
+            await Context.Reply.SendAsync(language.track_cleared);
             return;
         }
 
         int maxArgsCount = 3;
         if (parameters.Length > maxArgsCount)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.error_argsLength + "\n" + LocalizationMessageHelper.TrackMaxPlayersPerGroup(language, $"{maxArgsCount}"));
+            await Context.Reply.SendAsync(language.error_argsLength + "\n" + LocalizationMessageHelper.TrackMaxPlayersPerGroup(language, $"{maxArgsCount}"));
             return;
         }
 
@@ -78,15 +58,14 @@ public sealed class TrackCommand : CommandBase<Message>
         HashSet<int> trackedPlayers = new HashSet<int>();
         foreach (string osuUsername in parameters)
         {
-            GetUserResponse? getUserResponse = await _osuApiV2.Users.GetUser("@" + osuUsername, new());
-            if (getUserResponse == null)
+            if (await osuPlayers.FindByNameAsync(osuUsername, null, Context.CancellationToken) is not { } player)
             {
-                await waitMessage.EditAsync(Context.BotClient, language.error_userNotFound + $"\n({osuUsername})");
+                await Context.Reply.SendAsync(language.error_userNotFound + $"\n({osuUsername.EncodeHtml()})");
                 return;
             }
 
-            nicknames.Add(getUserResponse.UserExtend!.Username!);
-            trackedPlayers.Add(getUserResponse.UserExtend!.Id.Value);
+            nicknames.Add(player.Username!);
+            trackedPlayers.Add(player.Id!.Value);
         }
 
         TrackedPlayerSubscription[] existingSubscriptions = await _database.TrackedPlayerSubscriptions
@@ -110,10 +89,7 @@ public sealed class TrackCommand : CommandBase<Message>
         }
 
         chatInDatabase!.TrackedPlayers = trackedPlayers.ToList();
-        await waitMessage.EditAsync(Context.BotClient, LocalizationMessageHelper.TrackNowTrackingPlayers(language, $"{string.Join(", ", nicknames)}"));
+        await Context.Reply.SendAsync(LocalizationMessageHelper.TrackNowTrackingPlayers(language, $"{string.Join(", ", nicknames)}"));
     }
 }
-
-
-
 

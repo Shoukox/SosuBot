@@ -1,11 +1,12 @@
 ﻿using Microsoft.Extensions.Logging;
+using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using System.Globalization;
 using System.Security.Cryptography;
 
 namespace SosuBot.Services;
 
-public sealed class BeatmapsService
+public sealed class BeatmapsService : IBeatmapFileSource
 {
     public const string HttpClientName = "BeatmapsServiceHttpClient";
 
@@ -37,6 +38,9 @@ public sealed class BeatmapsService
     public Task<Stream> DownloadOrCacheBeatmapAsync(int beatmapId,
         CancellationToken cancellationToken = default) =>
         DownloadOrCacheBeatmapAsync(beatmapId, expectedChecksum: null, cancellationToken);
+
+    Task<Stream> IBeatmapFileSource.OpenAsync(int beatmapId, string? checksum, CancellationToken cancellationToken) =>
+        DownloadOrCacheBeatmapAsync(beatmapId, checksum, cancellationToken);
 
     /// <param name="expectedChecksum">
     /// MD5 of the current .osu file (the API's <c>checksum</c>). A cached file that does not match it is an older

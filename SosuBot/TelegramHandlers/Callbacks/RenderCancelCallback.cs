@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
@@ -9,18 +8,11 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Callbacks;
 
-public class RenderCancelCallback() : CommandBase<CallbackQuery>
+public class RenderCancelCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "render-cancel";
-    private ReplayRenderService _replayRenderService = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _replayRenderService = Context.ServiceProvider.GetRequiredService<ReplayRenderService>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    private readonly ReplayRenderService _replayRenderService = replayRenderService;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -33,14 +25,14 @@ public class RenderCancelCallback() : CommandBase<CallbackQuery>
         ReplayRenderService.RenderJob? renderJob = await _replayRenderService.GetRenderJobInfo(jobId);
         if (renderJob == null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.callback_renderRequestNotFound, showAlert: true);
+            await Context.Reply.AnswerAsync(language.callback_renderRequestNotFound, showAlert: true);
             return;
         }
 
         var expectedRequestedBy = $"telegram-user:{callbackUserId}";
         if (!string.Equals(renderJob.RequestedBy, expectedRequestedBy, StringComparison.Ordinal))
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.admin_accessDenied, showAlert: true);
+            await Context.Reply.AnswerAsync(language.admin_accessDenied, showAlert: true);
             return;
         }
 
@@ -49,15 +41,15 @@ public class RenderCancelCallback() : CommandBase<CallbackQuery>
             var cancelled = await _replayRenderService.CancelRender(jobId);
             if (!cancelled)
             {
-                await Context.Update.AnswerAsync(Context.BotClient, language.error_baseMessage, showAlert: true);
+                await Context.Reply.AnswerAsync(language.error_baseMessage, showAlert: true);
                 return;
             }
 
-            await Context.Update.AnswerAsync(Context.BotClient, language.render_cancel_success, showAlert: true);
+            await Context.Reply.AnswerAsync(language.render_cancel_success, showAlert: true);
         }
         catch
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.error_baseMessage, showAlert: true);
+            await Context.Reply.AnswerAsync(language.error_baseMessage, showAlert: true);
         }
     }
 }

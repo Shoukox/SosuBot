@@ -27,7 +27,7 @@ public sealed class SetLanguageCommand : CommandBase<Message>
             ChatMember[] chatAdmins = await Context.BotClient.GetChatAdministrators(Context.Update.Chat.Id);
             if (!chatAdmins.Any(m => m.User.Id == Context.Update.From?.Id))
             {
-                await Context.Update.ReplyAsync(Context.BotClient, language.group_onlyForAdmins);
+                await Context.Reply.SendAsync(language.group_onlyForAdmins);
                 return;
             }
         }
@@ -49,6 +49,6 @@ public sealed class SetLanguageCommand : CommandBase<Message>
             [InlineKeyboardButton.WithCallbackData(MarkIfSelected(language.settings_language_de, Language.German), $"lang {Language.German}")]
         ]);
 
-        await Context.Update.ReplyAsync(Context.BotClient, language.command_lang, replyMarkup: ikm);
+        await Context.Reply.SendAsync(language.command_lang, replyMarkup: ikm);
     }
 }

@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using SosuBot.Shared;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,12 +9,14 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using OsuApi.BanchoV2;
 using Polly;
+using SosuBot.Shared.Http;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.ScoresObserver;
 using SosuBot.ScoresObserver.Extensions;
-using SosuBot.ScoresObserver.Logging;
+using SosuBot.Shared.Logging;
 using SosuBot.ScoresObserver.Monitoring;
+using SosuBot.Shared.Monitoring;
 using SosuBot.ScoresObserver.Services;
 using System.Globalization;
 
@@ -73,6 +76,8 @@ builder.Services.AddOptions<ScoresObserverConfiguration>()
     .Validate(configuration => configuration.UserPollDelay > TimeSpan.Zero,
         "UserPollDelay must be positive")
     .ValidateOnStart();
+// The bot listens on 9091 on the same host.
+builder.Services.Configure<MonitoringConfiguration>(options => options.Port = 9092);
 builder.Services.Configure<MonitoringConfiguration>(builder.Configuration.GetSection("Monitoring"));
 
 builder.Services.AddSingleton<IAsyncPolicy<HttpResponseMessage>>(provider =>

@@ -1,143 +1,80 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
+using Microsoft.Extensions.DependencyInjection;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database;
 using SosuBot.Database.Models;
+using SosuBot.Calculators;
 using SosuBot.Extensions;
+using SosuBot.PerformanceCalculator;
 using SosuBot.Helpers;
 using SosuBot.Localization;
+using SosuBot.Players;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
-using System.Data;
-using System.Text.RegularExpressions;
 using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public class OsuLastBestCommand : CommandBase<Message>
+public class OsuLastBestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, RateLimiterFactory rateLimiterFactory, BotContext database, PlayerLookup playerLookup) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/lastbest", "/lb"];
     public static readonly string Description = "[user] [mode] последние лучшие игры игрока";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private CachingHelper _cachingHelper = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _cachingHelper = Context.ServiceProvider.GetRequiredService<CachingHelper>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    /// <summary>The most scores one message shows.</summary>
+    private const int MaxScores = 10;
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly CachingHelper _cachingHelper = cachingHelper;
+    private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
 
-        // Fake 500ms wait
-        await Task.Delay(500);
+        OsuCommandArguments.Parsed? parsedArguments = OsuCommandArguments.Parse(Context.Update.Text!);
+        if (parsedArguments is null)
+        {
+            await Context.Reply.SendAsync(language.command_lastBest_usage);
+            return;
+        }
 
-        var osuUsernameForLastScores = string.Empty;
-        var keywordParameters = Context.Update.Text!.GetCommandKeywordParameters()!;
-        var parameters = Context.Update.Text!.GetCommandParameters()!.Where(m => !keywordParameters.Contains(m)).ToArray();
-
+        // "/lb 5", "/lb mrekk 5": a number at the end is how many scores to show.
+        List<string> parameters = parsedArguments.Parameters.ToList();
         var limit = 1;
-        string? ruleset = TextHelper.GetPlaymodeFromParameters(parameters, out parameters)?.ToRuleset();
-
-        //lb
-        if (parameters.Length == 0)
+        if (parameters.Count > 0 && int.TryParse(parameters[^1], out int parsedLimit))
         {
-            if (osuUserInDatabase is null)
+            if (parsedLimit <= 0)
             {
-                await waitMessage.EditAsync(Context.BotClient, language.command_lastBest_usage);
+                await Context.Reply.SendAsync(language.command_lastBest_usage);
                 return;
             }
 
-            osuUsernameForLastScores = osuUserInDatabase.OsuUsername;
-            ruleset ??= osuUserInDatabase.OsuMode.ToRuleset();
+            limit = Math.Min(parsedLimit, MaxScores);
+            parameters.RemoveAt(parameters.Count - 1);
         }
-        //lb 5
-        //lb mrekk
-        else if (parameters.Length == 1)
-        {
-            var limitParsed = parameters[0].Length == 1 && int.TryParse(parameters[0][0].ToString(), out limit);
-            if (limitParsed)
-            {
-                if (osuUserInDatabase is null)
-                {
-                    await waitMessage.EditAsync(Context.BotClient, language.error_userNotSetHimself);
-                    return;
-                }
 
-                osuUsernameForLastScores = osuUserInDatabase.OsuUsername;
-                ruleset ??= osuUserInDatabase.OsuMode.ToRuleset();
-            }
-
-            if (!limitParsed) osuUsernameForLastScores = parameters[0];
-        }
-        //lb mrekk 5
-        else if (parameters.Length == 2)
+        PlayerLookupResult lookup = await playerLookup.FindAsync(
+            Context.Update.ToPlayerRequest(OsuCommandArguments.JoinUsername(parameters), parsedArguments.Playmode),
+            Context.CancellationToken);
+        if (lookup.Player is not { } player)
         {
-            string parametersJoined = string.Join(" ", parameters);
-            string numberAsText = Regex.Match(parametersJoined, @" (\d)").Value;
-            if (!int.TryParse(numberAsText, out limit))
-            {
-                await waitMessage.EditAsync(Context.BotClient, language.command_lastBest_usage);
-                return;
-            }
-            osuUsernameForLastScores = Regex.Match(parametersJoined, @"(\S{3,})").Value;
-        }
-        else
-        {
-            await waitMessage.EditAsync(Context.BotClient, language.command_lastBest_usage);
+            await Context.Reply.SendAsync(lookup.ErrorText(language, language.command_lastBest_usage));
             return;
         }
 
-        if (ruleset == null || keywordParameters.Length != 0)
-        {
-            if (keywordParameters.FirstOrDefault(m => m.StartsWith("mode")) is { } keyword)
-            {
-                ruleset = keyword.Split('=')[1].ParseToRuleset();
-                if (ruleset is null)
-                {
-                    await waitMessage.EditAsync(Context.BotClient, language.error_modeIncorrect);
-                    return;
-                }
-            }
-        }
+        string osuUsernameForLastScores = player.Username!;
+        string ruleset = lookup.Mode.ToRuleset();
 
-        // getting osu!player through username
-        GetUserResponse? userResponse =
-            await _osuApiV2.Users.GetUser($"@{osuUsernameForLastScores}", new GetUserQueryParameters());
-        if (userResponse is null)
-        {
-            await waitMessage.EditAsync(Context.BotClient,
-                language.error_userNotFound + "\n\n" + language.error_hintReplaceSpaces);
-            return;
-        }
-
-        osuUsernameForLastScores = userResponse.UserExtend!.Username!;
-
-        // if username was entered, then use as ruleset his (this username) standard ruleset.
-        ruleset ??= userResponse.UserExtend!.Playmode!;
-
-        GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(userResponse.UserExtend.Id!.Value, ScoreType.Best, new() { Limit = 200, Mode = ruleset });
+        GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Best, new() { Limit = 200, Mode = ruleset });
         Score[] timeSortedUserBestScores = userBestScores!.Scores.Where(m => m.EndedAt > DateTime.UtcNow.Date.AddDays(-DateTime.UtcNow.Date.Day + 1)).ToArray();
         Score[] lastBestScores = userBestScores!.Scores.OrderByDescending(m => m.EndedAt).Take(limit).ToArray();
 
@@ -146,32 +83,17 @@ public class OsuLastBestCommand : CommandBase<Message>
             .Select(t => t.Result).ToArray()!;
 
         var textToSend =
-            $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(userResponse.UserExtend!.Id.Value, $"<b>{osuUsernameForLastScores}</b>")}\n\n";
+            $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, $"<b>{osuUsernameForLastScores.EncodeHtml()}</b>")}\n\n";
         for (var i = 0; i <= lastBestScores.Length - 1; i++)
         {
             Score score = lastBestScores[i];
             BeatmapExtended beatmap = beatmaps[i];
             int scoreIndexInBestScores = Array.IndexOf(userBestScores.Scores, score) + 1;
 
-            textToSend += $"{scoreIndexInBestScores}. " + LocalizationMessageHelper.CommandScore(language,
-                $"{_scoreHelper.GetScoreRankEmoji(score.Rank)}{_scoreHelper.ParseScoreRank(score.Rank!)}",
-                $"{beatmap.Url}",
-                $"{score.Beatmapset!.Title.EncodeHtml()}",
-                $"{beatmap.Version.EncodeHtml()}",
-                $"{beatmap.Status}",
-                $"{_scoreHelper.GetScoreStatisticsText(score.Statistics!, ruleset.ParseRulesetToPlaymode())}",
-                $"{score.Statistics!.Miss}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Accuracy * 100, round: false)}",
-                $"{_scoreHelper.GetModsText(score.Mods!)}",
-                $"{score.MaxCombo}",
-                $"{beatmap.MaxCombo}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Pp)}",
-                $"({score.EndedAt!.Value:dd.MM.yyyy HH:mm}) {_scoreHelper.GetScoreUrlWrappedInString(score.Id!.Value, "link")}"
-            );
+            textToSend += $"{scoreIndexInBestScores}. " + ScoreText.Of(language, score, lookup.Mode, beatmap);
         }
 
-        await waitMessage.EditAsync(Context.BotClient, textToSend, splitValue: "\n\n");
+        await Context.Reply.SendAsync(textToSend, splitValue: "\n\n");
     }
 }
-
 

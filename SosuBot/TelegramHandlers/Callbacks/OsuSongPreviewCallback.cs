@@ -22,7 +22,7 @@ public class OsuSongPreviewCallback : CommandBase<CallbackQuery>
         var data = await OsuHelper.GetSongPreviewAsync(beatmapsetId);
         if (data == null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient, text: language.callback_songPreviewNotFound);
+            await Context.Reply.AnswerAsync(text: language.callback_songPreviewNotFound);
             return;
         }
 
@@ -33,7 +33,7 @@ public class OsuSongPreviewCallback : CommandBase<CallbackQuery>
             ), replyParameters: Context.Update.Message!.Id,
             parseMode: ParseMode.Html);
 
-        await Context.Update.AnswerAsync(Context.BotClient);
+        await Context.Reply.AnswerAsync();
     }
 }
 

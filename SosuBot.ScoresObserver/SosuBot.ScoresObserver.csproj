@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SosuBot.Database\SosuBot.Database.csproj" />
+    <ProjectReference Include="..\SosuBot.Shared\SosuBot.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>

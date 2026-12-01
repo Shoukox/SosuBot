@@ -3,6 +3,7 @@ using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using SosuBot.Graphics;
 using SosuBot.Graphics.Models;
@@ -103,11 +104,11 @@ public sealed class PictureCommandsTests
     [InlineData(Playmode.Catch, "300,100,50,Miss")]
     [InlineData(Playmode.Mania, "320,300,200,100,50,Miss")]
     public void EveryModeShowsItsOwnHitResults(Playmode mode, string labels) =>
-        Assert.Equal(labels, string.Join(',', ScoreCardService.Hits(new ScoreStatistics(), mode).Select(hit => hit.Label)));
+        Assert.Equal(labels, string.Join(',', Hits.Labelled(new ScoreStatistics().ToStatistics(), mode).Select(hit => hit.Label)));
 
     [Fact]
     public void MissedLargeTicksCountAsMissesInCatch() =>
-        Assert.Contains(("Miss", 3), ScoreCardService.Hits(new ScoreStatistics { Miss = 2, LargeTickMiss = 1 }, Playmode.Catch));
+        Assert.Contains(("Miss", 3), Hits.Labelled(new ScoreStatistics { Miss = 2, LargeTickMiss = 1 }.ToStatistics(), Playmode.Catch));
 
     [Theory]
     [InlineData(OsuGameMode.Osu)]
@@ -164,11 +165,11 @@ public sealed class PictureCommandsTests
     [Fact]
     public void TheShownModeIsMarkedAndTheOthersSwitch()
     {
-        InlineKeyboardButton[] buttons = UserHelper.BuildUserPictureKeyboard("Some Long Name 1", Playmode.Taiko)
+        InlineKeyboardButton[] buttons = UserHelper.BuildUserPictureKeyboard(7562902, Playmode.Taiko)
             .InlineKeyboard.SelectMany(row => row).ToArray();
 
         Assert.Equal(["Standard", "• Taiko", "Catch", "Mania"], buttons.Select(button => button.Text));
-        Assert.Equal("userp 0 Some Long Name 1", buttons[0].CallbackData);
+        Assert.Equal("userp 0 #7562902", buttons[0].CallbackData);
         Assert.Equal("userp shown", buttons[1].CallbackData);
         Assert.All(buttons, button => Assert.True(Encoding.UTF8.GetByteCount(button.CallbackData!) <= 64));
     }

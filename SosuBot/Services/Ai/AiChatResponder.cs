@@ -10,6 +10,7 @@ using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
 using SosuBot.Localization;
+using SosuBot.Services.Ai.Tools;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
@@ -17,13 +18,26 @@ using Telegram.Bot.Types.Enums;
 
 namespace SosuBot.Services.Ai;
 
+/// <summary>How a call to <see cref="AiChatResponder.RespondAsync" /> ended.</summary>
+public enum AiResponseOutcome
+{
+    /// <summary>Sonya answered (or said she failed).</summary>
+    Answered,
+
+    /// <summary>The speaker may not talk to Sonya yet; nothing was sent, the caller decides what to say.</summary>
+    Denied,
+
+    /// <summary>She is already answering in this chat and said so.</summary>
+    Busy
+}
+
 /// <summary>
 /// Answers a chat message as the AI persona: gathers the chat context, shows progress the way Telegram allows
 /// (a streamed draft with a stop button in private chats, "typing…" in groups) and sends the reply as one or a few
 /// short messages, like a person would.
 /// </summary>
 public sealed class AiChatResponder(
-    OpenAiService ai,
+    AiReplyGenerator ai,
     AiChatMemory memory,
     IOptions<BotConfiguration> botConfiguration,
     ILogger<AiChatResponder> logger)
@@ -45,16 +59,24 @@ public sealed class AiChatResponder(
             generation.Cancel();
     }
 
+    /// <summary>Who may talk to Sonya while she is in development: the bot's creator and its admins.</summary>
+    public static async Task<bool> MayTalkAsync(long userId, BotContext database, CancellationToken cancellationToken) =>
+        ChatModerationService.IsCreator(userId) ||
+        (await database.OsuUsers.FindAsync([userId], cancellationToken))?.IsAdmin == true;
+
     /// <param name="prompt">What the speaker said to the AI (the message text without the command).</param>
-    public async Task RespondAsync(ITelegramBotClient bot, Message message, string prompt, BotContext database,
-        CancellationToken cancellationToken)
+    public async Task<AiResponseOutcome> RespondAsync(ITelegramBotClient bot, Message message, string prompt,
+        BotContext database, CancellationToken cancellationToken)
     {
+        if (message.From is not { } speaker || !await MayTalkAsync(speaker.Id, database, cancellationToken))
+            return AiResponseOutcome.Denied;
+
         long chatId = message.Chat.Id;
         ILocalization language = database.GetLocalization(chatId);
         if (!_busyChats.TryAdd(chatId, 0))
         {
             await SendAsync(bot, message, language.ai_busy, reply: true, cancellationToken);
-            return;
+            return AiResponseOutcome.Busy;
         }
 
         bool privateChat = message.Chat.Type == ChatType.Private;
@@ -88,7 +110,7 @@ public sealed class AiChatResponder(
                 await typingLoop;
 
             if (reply.Stopped && cancellationToken.IsCancellationRequested)
-                return;
+                return AiResponseOutcome.Answered;
 
             // Nothing written means she only reacted, or was stopped before the first word.
             IReadOnlyList<string> parts = SplitIntoMessages(reply.Text);
@@ -102,7 +124,8 @@ public sealed class AiChatResponder(
                     cancellationToken);
                 memory.RememberAssistant(chatId, sent.MessageId, parts[i],
                     i == 0 ? AiChatMemory.DisplayName(message.From!) : null,
-                    i == 0 ? prompt : null);
+                    i == 0 ? prompt : null,
+                    message.From!.Id);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -120,6 +143,8 @@ public sealed class AiChatResponder(
             _drafts.TryRemove((chatId, draftId), out _);
             _busyChats.TryRemove(chatId, out _);
         }
+
+        return AiResponseOutcome.Answered;
     }
 
     /// <summary>
@@ -129,7 +154,7 @@ public sealed class AiChatResponder(
     public static IReadOnlyList<string> SplitIntoMessages(string text)
     {
         List<string> parts = text
-            .Split(OpenAiService.MessageSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Split(AiReplyGenerator.MessageSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(Humanize)
             .Where(part => part.Length > 0)
             .ToList();
@@ -159,78 +184,22 @@ public sealed class AiChatResponder(
     private async Task<AiReplyRequest> BuildRequestAsync(Message message, string prompt, BotContext database,
         ILocalization language, CancellationToken cancellationToken)
     {
-        User speaker = message.From!;
-        IReadOnlyList<AiChatMessage> history = memory.GetRecent(message.Chat.Id)
-            .Where(m => m.MessageId != message.MessageId)
-            .TakeLast(AiChatMemory.MessagesPerChat - 1)
-            .ToList();
-
-        HashSet<long> people = history.Where(m => m.AuthorId is not null).Select(m => m.AuthorId!.Value).ToHashSet();
-        people.Add(speaker.Id);
-        if (message.ReplyToMessage?.From is { } replyAuthor)
-            people.Add(replyAuthor.Id);
-        Dictionary<long, (string Username, Playmode Mode)> osuAccounts = await database.OsuUsers.AsNoTracking()
+        IReadOnlyList<AiChatMessage> stored = memory.GetRecent(message.Chat.Id);
+        IReadOnlySet<long> people = AiConversation.People(message, stored);
+        Dictionary<long, AiOsuAccount> osuAccounts = await database.OsuUsers.AsNoTracking()
             .Where(user => people.Contains(user.TelegramId) && user.OsuUsername != "")
-            .ToDictionaryAsync(user => user.TelegramId, user => (user.OsuUsername, user.OsuMode), cancellationToken);
+            .ToDictionaryAsync(user => user.TelegramId, user => new AiOsuAccount(user.OsuUsername, user.OsuMode),
+                cancellationToken);
 
-        DateTime now = DateTime.UtcNow;
-        var context = new StringBuilder();
-        context.AppendLine(CultureInfo.InvariantCulture,
-            $"Сейчас {now:dd.MM.yyyy HH:mm} UTC ({now.AddHours(5):HH:mm} по Ташкенту).");
-        context.AppendLine(message.Chat.Type == ChatType.Private
-            ? $"Это личка с {AiChatMemory.DisplayName(speaker)}."
-            : $"Это групповой чат «{message.Chat.Title}». Ниже последние сообщения чата, они просто для контекста.");
-        context.AppendLine(CultureInfo.InvariantCulture,
-            $"Язык бота в этом чате: {language.last_humanizerCulture[..2]}. Отвечай на языке собеседника, а если его по сообщению не понять (например, позвали без текста), то на языке бота.");
-        context.Append($"Тебе пишет {Describe(speaker, osuAccounts)}");
-        context.AppendLine(osuAccounts.ContainsKey(speaker.Id)
-            ? "."
-            : ". Свой osu! аккаунт в боте не привязал (это делается командой /set ник).");
-        if (message.ReplyToMessage is { } replied)
-        {
-            string author = replied.From?.Id == botConfiguration.Value.Id
-                ? "бота (это вывод какой-то команды бота, если это не твоё сообщение)"
-                : replied.From is { } from ? Describe(from, osuAccounts) : "кого-то";
-            if (memory.IsAssistantMessage(message.Chat.Id, replied.MessageId))
-                author = "тебя";
-            string? quote = message.Quote?.Text;
-            context.AppendLine(CultureInfo.InvariantCulture,
-                $"Он(а) отвечает на сообщение {author}: «{quote ?? AiChatMemory.Describe(replied)}»{(quote is null ? "" : " (процитировал(а) кусок)")}.");
-        }
-
-        List<AiTurn> turns = history
-            .Select(m => new AiTurn(m.FromAssistant, m.FromAssistant ? m.Text : FormatChatMessage(m, osuAccounts, now)))
-            .ToList();
-        string current = $"{Describe(speaker, osuAccounts)}: {(string.IsNullOrWhiteSpace(prompt) ? "(позвали тебя без текста)" : prompt)}";
-
-        return new AiReplyRequest(context.ToString().Trim(), turns, current, speaker.Id);
-    }
-
-    private static string FormatChatMessage(AiChatMessage message,
-        IReadOnlyDictionary<long, (string Username, Playmode Mode)> osuAccounts, DateTime now)
-    {
-        var text = new StringBuilder(message.AuthorName);
-        if (message.AuthorUsername is { } username)
-            text.Append(" (@").Append(username).Append(')');
-        if (message.AuthorId is { } id && osuAccounts.TryGetValue(id, out var osu))
-            text.Append(" [osu: ").Append(osu.Username).Append(']');
-        int minutes = (int)(now - message.SentAtUtc).TotalMinutes;
-        if (minutes >= 2)
-            text.Append(" · ").Append(minutes < 120 ? $"{minutes} мин назад" : $"{minutes / 60} ч назад");
-        text.Append(": ").Append(message.Text);
-        if (message.ReplyToAuthorName is { } replyAuthor)
-            text.Append(" (в ответ ").Append(replyAuthor).Append(message.ReplyToText is { } quoted ? $": «{quoted}»" : "").Append(')');
-        return text.ToString();
-    }
-
-    private static string Describe(User user, IReadOnlyDictionary<long, (string Username, Playmode Mode)> osuAccounts)
-    {
-        var text = new StringBuilder(AiChatMemory.DisplayName(user));
-        if (user.Username is { } username)
-            text.Append(" (@").Append(username).Append(')');
-        if (osuAccounts.TryGetValue(user.Id, out var osu))
-            text.Append(", ник в osu!: ").Append(osu.Username).Append(", основной режим ").Append(osu.Mode.ToGamemode());
-        return text.ToString();
+        return AiConversation.Build(new AiConversationInput(
+            message,
+            prompt,
+            stored,
+            osuAccounts,
+            botConfiguration.Value.Id,
+            messageId => memory.IsAssistantMessage(message.Chat.Id, messageId),
+            language.last_humanizerCulture[..2],
+            DateTime.UtcNow));
     }
 
     private Func<string, Task> CreateDraftStreamer(ITelegramBotClient bot, long chatId, long draftId, int? threadId,
@@ -244,7 +213,7 @@ public sealed class AiChatResponder(
 
             lastSent = DateTime.UtcNow;
             // The draft shows what is written so far; separate messages appear as paragraphs until sent.
-            string draft = text.Replace(OpenAiService.MessageSeparator, "").Trim();
+            string draft = text.Replace(AiReplyGenerator.MessageSeparator, "").Trim();
             if (draft.Length > TelegramConstants.MaximumMessageLength)
                 draft = draft[..TelegramConstants.MaximumMessageLength];
             await TrySendDraftAsync(bot, chatId, draftId, draft, threadId, cancellationToken);
@@ -324,7 +293,7 @@ public sealed class AiChatResponder(
     private async Task<bool> ReactAsync(ITelegramBotClient bot, Message message, string emoji,
         CancellationToken cancellationToken)
     {
-        if (!AiToolbox.Reactions.Contains(emoji))
+        if (!ReactTool.Reactions.Contains(emoji))
             return false;
 
         try

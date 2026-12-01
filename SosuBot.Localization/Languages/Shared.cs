@@ -32,11 +32,6 @@ namespace SosuBot.Localization.Languages
             "<i>{}</i> <b>SSH</b>⚪️ - <i>{}</i> <b>SH</b>⚪️\n" +
             "<i>{}</i> <b>SS</b>🟡 - <i>{}</i> <b>S</b>🟡 - <i>{}</i> <b>A</b>🟢";
 
-        public static string CommandUserBest =
-            "{}. 🎵(<b>{}</b>) <a href=\"http://osu.ppy.sh/b/{}\">{} [{}]</a> (<b>{}</b>)\n" +
-            "{}/{}❌ - <b><i>{}</i></b>%🎯\n" +
-            "<b>➕{}</b> <i><b>{}x</b>{}</i> <b><u>{}pp💪</u></b>\n\n";
-
         public static string MapInfo =
             "<b>{}</b>\n" +
             "<b>+{} [{}]</b> - {}⭐️ - {} - {} - <b>{}</b> - <a href=\"https://osu.ppy.sh/beatmaps/{}\">link</a>\n" +

@@ -61,7 +61,7 @@ public sealed class ProfileCardGenerator
     public ProfileCardGenerator()
     {
         FontCollection fonts = new();
-        using Stream font = OpenResource("Fonts/Aller_Lt.ttf");
+        using Stream font = CardDrawing.OpenResource("Fonts/Aller_Lt.ttf");
         _fontFamily = fonts.Add(font);
     }
 
@@ -71,10 +71,10 @@ public sealed class ProfileCardGenerator
         ArgumentException.ThrowIfNullOrWhiteSpace(data.Username);
 
         using Image<Rgba32> card = LoadCard(GetCardName(data.Skills.Accuracy, data.PlayerId, data.Mode));
-        using Image<Rgba32> modeIcon = LoadImage($"Assets/OsuCard/Icon/bancho_{GetModeSuffix(data.Mode)}.png");
+        using Image<Rgba32> modeIcon = CardDrawing.LoadResource($"Assets/OsuCard/Icon/bancho_{GetModeSuffix(data.Mode)}.png");
         string starName = GetStarName(data.PlayerId, data.Mode);
-        using Image<Rgba32> fullStar = LoadImage($"Assets/OsuCard/Star/full_{starName}.png");
-        using Image<Rgba32> halfStar = LoadImage($"Assets/OsuCard/Star/half_{starName}.png");
+        using Image<Rgba32> fullStar = CardDrawing.LoadResource($"Assets/OsuCard/Star/full_{starName}.png");
+        using Image<Rgba32> halfStar = CardDrawing.LoadResource($"Assets/OsuCard/Star/half_{starName}.png");
         using Image<Rgba32> avatar = LoadAvatar(data.Avatar, data.Username);
 
         modeIcon.Mutate(context => context.Resize(new ResizeOptions
@@ -101,7 +101,7 @@ public sealed class ProfileCardGenerator
             Sampler = KnownResamplers.Lanczos3
         }));
 
-        Font usernameFont = FitFont(data.Username, 32 * RenderScale, 17 * RenderScale, 220 * RenderScale);
+        Font usernameFont = CardDrawing.Fit(data.Username, _fontFamily, 32 * RenderScale, 17 * RenderScale, 220 * RenderScale);
         Font statsFont = _fontFamily.CreateFont(28 * RenderScale);
         Font starRatingFont = _fontFamily.CreateFont(14 * RenderScale);
 
@@ -165,7 +165,7 @@ public sealed class ProfileCardGenerator
 
     private static Image<Rgba32> LoadCard(string cardName)
     {
-        Image<Rgba32> card = LoadImage($"Assets/OsuCard/Card/{cardName}.png");
+        Image<Rgba32> card = CardDrawing.LoadResource($"Assets/OsuCard/Card/{cardName}.png");
 
         if (card.Width != CardWidth || card.Height != CardHeight)
         {
@@ -249,7 +249,7 @@ public sealed class ProfileCardGenerator
     private static Image<Rgba32> CreateRoundedAvatar(Image<Rgba32> avatar)
     {
         Image<Rgba32> roundedAvatar = new(avatar.Width, avatar.Height, Color.Transparent);
-        IPath roundedRectangle = CreateRoundedRectanglePath(avatar.Width, avatar.Height,
+        IPath roundedRectangle = CardDrawing.RoundedRectangle(0, 0, avatar.Width, avatar.Height,
             Math.Min(AvatarCornerRadius, Math.Min(avatar.Width, avatar.Height) / 2f));
 
         roundedAvatar.Mutate(context =>
@@ -263,37 +263,6 @@ public sealed class ProfileCardGenerator
         });
 
         return roundedAvatar;
-    }
-
-    private static IPath CreateRoundedRectanglePath(int width, int height, float radius)
-    {
-        float diameter = radius * 2;
-        PathBuilder path = new();
-
-        path.MoveTo(new PointF(radius, 0));
-        path.LineTo(new PointF(width - radius, 0));
-        path.AddArc(new RectangleF(width - diameter, 0, diameter, diameter), 0, -90, 90);
-        path.LineTo(new PointF(width, height - radius));
-        path.AddArc(new RectangleF(width - diameter, height - diameter, diameter, diameter), 0, 0, 90);
-        path.LineTo(new PointF(radius, height));
-        path.AddArc(new RectangleF(0, height - diameter, diameter, diameter), 0, 90, 90);
-        path.LineTo(new PointF(0, radius));
-        path.AddArc(new RectangleF(0, 0, diameter, diameter), 0, 180, 90);
-        path.CloseFigure();
-
-        return path.Build();
-    }
-
-    private Font FitFont(string text, float initialSize, float minimumSize, float maximumWidth)
-    {
-        for (float size = initialSize; size >= minimumSize; size--)
-        {
-            Font candidate = _fontFamily.CreateFont(size);
-            if (TextMeasurer.MeasureSize(text, new TextOptions(candidate)).Width <= maximumWidth)
-                return candidate;
-        }
-
-        return _fontFamily.CreateFont(minimumSize);
     }
 
     private static void DrawCenteredText(IImageProcessingContext context, string text, Font font, float left,
@@ -367,24 +336,15 @@ public sealed class ProfileCardGenerator
             }
         }
 
-        double displayedStars = double.IsFinite(stars) ? Math.Max(0, stars) : 0;
-        string starRating = displayedStars.ToString("0.00", CultureInfo.InvariantCulture) + "★";
+        string starRating = ScoreFormat.Stars(double.IsFinite(stars) ? stars : 0) + "★";
         DrawCenteredText(context, starRating, starRatingFont, 0, 570 * RenderScale, CardWidth);
     }
 
     private Image<Rgba32> LoadAvatar(byte[]? avatarBytes, string username)
     {
-        if (avatarBytes is { Length: > 0 })
-        {
-            try
-            {
-                return SafeImageDecoding.Load(avatarBytes);
-            }
-            catch (Exception exception) when (exception is UnknownImageFormatException or InvalidImageContentException)
-            {
-                // A placeholder below keeps card generation available when osu! returns a broken avatar.
-            }
-        }
+        // A placeholder below keeps card generation available when osu! returns a broken avatar.
+        if (CardDrawing.TryLoad(avatarBytes) is { } avatar)
+            return avatar;
 
         Image<Rgba32> placeholder = new(320 * RenderScale, 320 * RenderScale, Color.ParseHex("#2a2238"));
         Font initialFont = _fontFamily.CreateFont(120 * RenderScale);
@@ -394,25 +354,7 @@ public sealed class ProfileCardGenerator
         return placeholder;
     }
 
-    private static Image<Rgba32> LoadImage(string path)
-    {
-        using Stream resource = OpenResource(path);
-        return SafeImageDecoding.Load(resource);
-    }
-
     private static bool ResourceExists(string path) => ResourceNames.Any(name =>
         name.EndsWith(path.Replace('/', '.').Replace('\\', '.'), StringComparison.OrdinalIgnoreCase));
 
-    private static Stream OpenResource(string path)
-    {
-        string suffix = path.Replace('/', '.').Replace('\\', '.');
-        string? resourceName = ResourceNames.FirstOrDefault(name =>
-            name.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
-        if (resourceName is null)
-            throw new FileNotFoundException($"Embedded profile-card resource '{path}' was not found.", path);
-
-        return Assembly.GetManifestResourceStream(resourceName)
-               ?? throw new FileNotFoundException($"Embedded profile-card resource '{path}' could not be opened.",
-                   path);
-    }
 }

@@ -16,9 +16,12 @@ public static class OsuCommandArguments
             .ToArray();
     }
 
-    public static Parsed? Parse(string messageText)
+    public static Parsed? Parse(string messageText) => Parse(GetParameters(messageText));
+
+    /// <summary>Takes the mode out of <paramref name="parameters" />; <c>null</c> if they are malformed.</summary>
+    public static Parsed? Parse(IEnumerable<string> arguments)
     {
-        List<string> parameters = GetParameters(messageText).ToList();
+        List<string> parameters = arguments.Where(parameter => !string.IsNullOrWhiteSpace(parameter)).ToList();
         Playmode? playmode = null;
 
         List<string> keywordModes = parameters
@@ -29,7 +32,7 @@ public static class OsuCommandArguments
 
         if (keywordModes.Count == 1)
         {
-            if (!TryParsePlaymode(keywordModes[0], out Playmode parsedKeywordMode))
+            if (!Modes.TryParse(keywordModes[0], out Playmode parsedKeywordMode))
                 return null;
 
             playmode = parsedKeywordMode;
@@ -39,7 +42,7 @@ public static class OsuCommandArguments
         List<(int Index, Playmode Playmode)> standaloneModes = [];
         for (var i = 0; i < parameters.Count; i++)
         {
-            if (TryParsePlaymode(parameters[i], out Playmode standalonePlaymode))
+            if (Modes.TryParse(parameters[i], out Playmode standalonePlaymode))
                 standaloneModes.Add((i, standalonePlaymode));
         }
 
@@ -105,27 +108,5 @@ public static class OsuCommandArguments
         firstUsername = parameters[0];
         secondUsername = parameters[1];
         return true;
-    }
-
-    private static bool TryParsePlaymode(string parameter, out Playmode playmode)
-    {
-        string? ruleset = parameter.ParseToRuleset();
-        if (ruleset is not null)
-        {
-            playmode = ruleset.ParseRulesetToPlaymode();
-            return true;
-        }
-
-        string normalizedParameter = parameter.Trim().ToLowerInvariant();
-        playmode = normalizedParameter switch
-        {
-            "o" => Playmode.Osu,
-            "t" => Playmode.Taiko,
-            "c" => Playmode.Catch,
-            "m" => Playmode.Mania,
-            _ => default
-        };
-
-        return normalizedParameter is "o" or "t" or "c" or "m";
     }
 }

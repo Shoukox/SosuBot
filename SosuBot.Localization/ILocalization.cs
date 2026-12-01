@@ -4,16 +4,40 @@ namespace SosuBot.Localization;
 
 public interface ILocalization
 {
-    public string command_start { get; }
+    // /start: a welcome, then the questions the bot needs answered.
+    public string start_welcome { get; }
+    public string start_continue { get; }
+    public string start_replyStyleQuestion { get; }
+    public string start_replyStyle_text { get; }
+    public string start_replyStyle_pictures { get; }
+    public string start_example_text { get; }
+    public string start_example_pictures { get; }
+    public string start_replyStyleChosen_text { get; }
+    public string start_replyStyleChosen_pictures { get; }
+
+    /// <summary>Plain text without HTML: a reply to exactly this message is taken as the player's osu! nickname.</summary>
+    public string start_nicknameQuestion { get; }
+
+    public string start_nicknamePlaceholder { get; }
+    public string start_alreadyLinked { get; }
+    public string start_done { get; }
+
+    // /help: a short message with a button per category of commands.
+    public string help_intro { get; }
+    public string help_back { get; }
+    public string help_example { get; }
+    public IReadOnlyList<HelpCategory> help_categories { get; }
     public string command_lang { get; }
-    public string command_help { get; }
     public string command_last { get; }
+    /// <summary>«{pp}pp if {accuracy}% FC»: the pp of /last if the play had no misses.</summary>
+    public string last_ppIfFc { get; }
+    /// <summary>«Global #{rank}»: a play in the beatmap's global top.</summary>
+    public string last_globalRank { get; }
     public string command_set { get; }
     public string command_setMode { get; }
     public string command_score { get; }
     public string command_user { get; }
     public string command_compare { get; }
-    public string command_userbest { get; }
     public string command_set_usage { get; }
     public string command_mode_usage { get; }
     public string command_user_usage { get; }
@@ -70,7 +94,7 @@ public interface ILocalization
     public string error_excludeListAlreadyContainsThisId { get; }
     public string error_userWasNotExcluded { get; }
     public string error_beatmapNotFound { get; }
-    public string error_dontUseTelegramUsername { get; }
+    public string error_mentionNotLinked { get; }
     public string error_osuServerUnavailable { get; }
 
     public string common_rateLimitSlowDown { get; }
@@ -191,10 +215,6 @@ public interface ILocalization
     public string replayRender_finishedWithLink { get; }
     public string replayRender_skinDownload { get; }
     public string replayRender_defaultSkin { get; }
-    public string getSkin_replyToRender { get; }
-    public string getSkin_defaultSkin { get; }
-    public string getSkin_notFound { get; }
-    public string getSkin_downloadError { get; }
     public string replayRender_cancelled { get; }
     public string replayRender_beatmapLengthTooLong { get; }
 

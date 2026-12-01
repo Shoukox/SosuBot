@@ -34,6 +34,9 @@ public sealed class ReplayCardData
     /// </summary>
     public long? MaxScore { get; init; }
 
+    /// <summary>The grade the way the osu! API writes it (XH, X, SH, S, A … D), F for a failed play.</summary>
+    public string Rank { get; init; } = "F";
+
     public double AccuracyPercent { get; init; }
     public int Combo { get; init; }
     public double? Pp { get; init; }

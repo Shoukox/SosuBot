@@ -110,8 +110,6 @@ public static class UserProfileWidget
         IReadOnlyList<UserStatistics?> statisticsByMode,
         UserProfileDifferenceTexts differences)
     {
-        DateTime.TryParse(user.JoinDate?.Value, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal,
-            out DateTime registeredAt);
         int achievements = user.UserAchievements?.Length ?? 0;
 
         var data = new Dictionary<string, object?>
@@ -120,7 +118,7 @@ public static class UserProfileWidget
             ["i"] = user.Id,
             ["c"] = user.CountryCode,
             ["m"] = (int)primaryMode,
-            ["r"] = registeredAt == default ? null : registeredAt.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
+            ["r"] = UserProfileText.RegisteredAt(user)?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
             ["a"] = $"{achievements}/{OsuConstants.TotalAchievementsCount}",
             ["s"] = statisticsByMode.Select(ToCompactArray).ToArray(),
             ["d"] = new[] { differences.Pp, differences.Accuracy, differences.PlayTime }

@@ -7,6 +7,11 @@ public static class OsuConstants
     public const string BaseUserProfileUrl = HomePageUrl + "u/";
     public const string BaseUsersUrl = HomePageUrl + "users/";
     public const string BaseScoreUrl = HomePageUrl + "scores/";
-    public const string BeatmapsCover = "https://assets.ppy.sh/beatmaps/{0}/covers/card@2x.jpg";
+    /// <summary>
+    /// An image of a beatmapset: <c>card@2x</c> (small, for thumbnails), <c>cover@2x</c> (wide banner),
+    /// <c>fullsize</c> (the background at 1920 wide) or <c>raw</c> (the background as uploaded).
+    /// </summary>
+    public static string BeatmapCover(int beatmapsetId, string kind = "card@2x") =>
+        $"https://assets.ppy.sh/beatmaps/{beatmapsetId}/covers/{kind}.jpg";
     public const int TotalAchievementsCount = 352;
 }

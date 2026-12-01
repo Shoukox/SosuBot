@@ -7,6 +7,7 @@ using SixLabors.ImageSharp.Drawing.Processing;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
 using static SosuBot.Graphics.CardDrawing;
+using static SosuBot.Graphics.ScoreFormat;
 
 namespace SosuBot.Graphics;
 
@@ -102,7 +103,14 @@ internal sealed class ScoreStatsPainter(int canvasWidth, int canvasHeight, Matri
     }
 
     /// <summary>Label pills with the value under each, centred as a row.</summary>
-    public void DrawPillRow(IImageProcessingContext context, float y, (string Label, string Value)[] items)
+    public void DrawPillRow(IImageProcessingContext context, float y, (string Label, string Value)[] items) =>
+        DrawPillRow(context, y, items.Select(item => new Pill(item.Label, item.Value)).ToArray());
+
+    /// <summary>
+    /// Label pills with the value under each, centred as a row. A pill with an accent colour stands in a frame of that
+    /// colour over a tint of it, its label and value in the colour too.
+    /// </summary>
+    public void DrawPillRow(IImageProcessingContext context, float y, Pill[] items)
     {
         if (items.Length == 0)
             return;
@@ -133,12 +141,30 @@ internal sealed class ScoreStatsPainter(int canvasWidth, int canvasHeight, Matri
         for (var i = 0; i < items.Length; i++)
         {
             float center = x + widths[i] / 2;
-            context.Fill(PillFill, RoundedRectangle(x, y, widths[i], 38, 19));
-            DrawText(context, items[i].Label, labelFont, SoftText, center - Measure(items[i].Label, labelFont).Width / 2,
+            Color labelColor = SoftText, valueColor = Color.White;
+            if (items[i].Accent is { } accent)
+            {
+                // The frame takes in the label and the value under it.
+                IPath frame = RoundedRectangle(x - 6, y - 6, widths[i] + 12, 92, 24);
+                context.Fill(accent.WithAlpha(0.2f), frame);
+                context.Draw(accent, 3, frame);
+                context.Fill(accent.WithAlpha(0.35f), RoundedRectangle(x, y, widths[i], 38, 19));
+                labelColor = Lighten(accent, 0.55f);
+                valueColor = Lighten(accent, 0.2f);
+            }
+            else
+            {
+                context.Fill(PillFill, RoundedRectangle(x, y, widths[i], 38, 19));
+            }
+
+            DrawText(context, items[i].Label, labelFont, labelColor, center - Measure(items[i].Label, labelFont).Width / 2,
                 y + 19, VerticalAlignment.Center);
-            DrawText(context, items[i].Value, valueFont, Color.White,
+            DrawText(context, items[i].Value, valueFont, valueColor,
                 center - Measure(items[i].Value, valueFont).Width / 2, y + 60, VerticalAlignment.Center);
             x += widths[i] + gap;
         }
     }
 }
+
+/// <summary>One label pill of a row and the value under it; an accent colour frames it in that colour.</summary>
+internal readonly record struct Pill(string Label, string Value, Color? Accent = null);

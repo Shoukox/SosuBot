@@ -18,7 +18,8 @@ public static partial class AiTriggers
     /// </param>
     public static string? Detect(Message message, string botUsername, long botId, bool hasOsuLink)
     {
-        string? text = message.Text ?? message.Caption;
+        // Hidden links stay visible to the AI as addresses after their words.
+        string? text = AiChatMemory.TextWithLinks(message);
         if (string.IsNullOrWhiteSpace(text) || message.ForwardOrigin is not null || message.From?.IsBot == true)
             return null;
 

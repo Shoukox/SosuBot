@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using SosuBot.Database;
 using SosuBot.Extensions;
 using SosuBot.Localization;
@@ -10,7 +9,7 @@ using Telegram.Bot.Types.Enums;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class TopicBotCommand : CommandBase<Message>
+public sealed class TopicBotCommand(BotContext database) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/topicbot"];
     public static readonly string Description = "админ: управление ответами бота в темах";
@@ -20,14 +19,14 @@ public sealed class TopicBotCommand : CommandBase<Message>
         ILocalization language = Context.GetLocalization();
         if (Context.Update.Chat.Type is not (ChatType.Group or ChatType.Supergroup))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.group_onlyForGroups);
+            await Context.Reply.SendAsync(language.group_onlyForGroups);
             return;
         }
 
         if (Context.Update.From is not { } user ||
             !await TelegramHelper.IsGroupAdmin(Context.BotClient, Context.Update.Chat, user.Id))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.group_onlyForAdmins);
+            await Context.Reply.SendAsync(language.group_onlyForAdmins);
             return;
         }
 
@@ -38,11 +37,10 @@ public sealed class TopicBotCommand : CommandBase<Message>
             : commandText[(commandEnd + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parameters.Length == 0)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.topicBot_usage);
+            await Context.Reply.SendAsync(language.topicBot_usage);
             return;
         }
 
-        BotContext database = Context.ServiceProvider.GetRequiredService<BotContext>();
         SosuBot.Database.Models.TelegramChat? chat = await database.TelegramChats
             .FirstOrDefaultAsync(chat => chat.ChatId == Context.Update.Chat.Id, Context.CancellationToken);
 
@@ -56,7 +54,7 @@ public sealed class TopicBotCommand : CommandBase<Message>
                 await UpdateTopicPermissionAsync(parameters, chat, database, language);
                 return;
             default:
-                await Context.Update.ReplyAsync(Context.BotClient, language.topicBot_usage);
+                await Context.Reply.SendAsync(language.topicBot_usage);
                 return;
         }
     }
@@ -69,7 +67,7 @@ public sealed class TopicBotCommand : CommandBase<Message>
     {
         if (!TryResolveTopicId(parameters, language, out int topicId, out string errorMessage))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, errorMessage);
+            await Context.Reply.SendAsync(errorMessage);
             return;
         }
 
@@ -78,7 +76,7 @@ public sealed class TopicBotCommand : CommandBase<Message>
 
         bool deny = parameters[0].Equals("deny", StringComparison.OrdinalIgnoreCase);
         string result = UpdateTopicPermission(blockedTopicIds, topicId, deny, language);
-        await Context.Update.ReplyAsync(Context.BotClient, result);
+        await Context.Reply.SendAsync(result);
     }
 
     private bool TryResolveTopicId(
@@ -152,13 +150,12 @@ public sealed class TopicBotCommand : CommandBase<Message>
     {
         if (blockedTopicIds is not { Count: > 0 })
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.topicBot_noBlockedTopics);
+            await Context.Reply.SendAsync(language.topicBot_noBlockedTopics);
             return;
         }
 
         string topicIds = string.Join(", ", blockedTopicIds.Order());
-        await Context.Update.ReplyAsync(
-            Context.BotClient,
+        await Context.Reply.SendAsync(
             $"{language.topicBot_blockedTopics}\n<code>{topicIds}</code>");
     }
 }

@@ -81,3 +81,6 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+# osu! beatmap archives (test beatmaps are extracted into tests/**/testdata)
+*.osz

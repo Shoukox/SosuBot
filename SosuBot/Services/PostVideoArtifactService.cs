@@ -1,3 +1,5 @@
+using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.Logging;
@@ -7,6 +9,9 @@ using OsuApi.BanchoV2.Clients.Beatmaps.HttpIO;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
+using SosuBot.Calculators;
+using SosuBot.Database.Models;
+using SosuBot.Extensions;
 using SosuBot.Graphics.Models;
 using SosuBot.Helpers;
 
@@ -63,11 +68,10 @@ public sealed class PostVideoArtifactService(
                 ? $"{OsuConstants.BaseUsersUrl}{profileScoreUserId}"
                 : OsuConstants.HomePageUrl;
 
-        GetBeatmapAttributesResponse? attributes = await osuApi.Beatmaps.GetBeatmapAttributes(
-            beatmapId,
-            new GetBeatmapAttributesRequest { Mods = score.Mods ?? [] },
+        Playmode scoreMode = Modes.FromId(score.RulesetId) ?? Modes.FromOsu(beatmap.Mode, beatmap.ModeInt) ?? Playmode.Osu;
+        OsuStarRatings.Rating rating = await OsuStarRatings.GetAsync(osuApi, beatmapId, scoreMode, score.Mods, logger,
             cancellationToken);
-        double starRating = attributes?.DifficultyAttributes?.StarRating
+        double starRating = rating.Stars
                              ?? score.Beatmap?.DifficultyRating
                              ?? beatmap.DifficultyRating
                              ?? 0;
@@ -131,15 +135,8 @@ public sealed class PostVideoArtifactService(
         string username,
         double starRating)
     {
-        string modePrefix = beatmap.Mode?.ToLowerInvariant() switch
-        {
-            "osu" or null => string.Empty,
-            "taiko" => "[osu!taiko] ",
-            "fruits" or "catch" => "[osu!catch] ",
-            "mania" => "[osu!mania] ",
-            _ => string.Empty
-        };
-        double accuracy = Math.Truncate((score.Accuracy ?? 0) * 10000) / 100;
+        Playmode mode = Modes.FromId(score.RulesetId) ?? Modes.FromOsu(beatmap.Mode, beatmap.ModeInt) ?? Playmode.Osu;
+        string modePrefix = mode == Playmode.Osu ? string.Empty : $"[{mode.ToGamemode()}] ";
         string result = score.IsPerfectCombo == true
             ? "FC"
             : $"{score.Statistics?.Miss ?? 0} misses";
@@ -147,8 +144,8 @@ public sealed class PostVideoArtifactService(
             ? Math.Round(ppValue).ToString("0", CultureInfo.InvariantCulture)
             : "0";
 
-        return $"{modePrefix}{starRating.ToString("0.##", CultureInfo.InvariantCulture)} ⭐ {username} | " +
-               $"{beatmapTitle} [{difficultyName}] {accuracy.ToString("00.00", CultureInfo.InvariantCulture)}% " +
+        return $"{modePrefix}{ScoreFormat.Stars(starRating)} ⭐ {username} | " +
+               $"{beatmapTitle} [{difficultyName}] {ScoreFormat.AccuracyOfFraction(score.Accuracy ?? 0)}% " +
                $"{result} | {pp}pp";
     }
 
@@ -165,10 +162,12 @@ public sealed class PostVideoArtifactService(
         double starRating,
         string skinName)
     {
-        string mods = score.Mods is { Length: > 0 }
-            ? string.Join("", score.Mods.Select(mod => mod.Acronym?.ToUpperInvariant()).OfType<string>())
-            : "NM";
-        double bpm = beatmap.BPM ?? 0;
+        // Acronyms only: «hddt» makes a hashtag, «hddt(1.2x)» would not.
+        string mods = ModsText.Acronyms(score.Mods) is { Length: > 0 } acronyms ? string.Concat(acronyms) : ModsText.NoMod;
+        // The numbers with the score's mods, like the star rating next to them.
+        var mode = Modes.FromId(score.RulesetId) ?? Modes.FromId(beatmap.ModeInt) ?? Playmode.Osu;
+        ModdedBeatmap modded = ModdedBeatmap.Of(beatmap, mode, (score.Mods ?? []).ToOsuMods(mode));
+        double bpm = modded.Bpm;
         string playerTag = new(username.Where(char.IsLetterOrDigit).ToArray());
         if (playerTag.Length == 0)
             playerTag = "osu";
@@ -181,10 +180,10 @@ public sealed class PostVideoArtifactService(
         output.AppendLine("//🎶Beatmap info🎶");
         output.AppendLine($"Map link: {mapUrl}");
         output.AppendLine($"Mapper: {mapperUrl} ({mapper})");
-        output.AppendLine($"⭐{starRating.ToString("0.##", CultureInfo.InvariantCulture)} | " +
+        output.AppendLine($"⭐{ScoreFormat.Stars(starRating)} | " +
                           $"{bpm.ToString("0.##", CultureInfo.InvariantCulture)}bpm | " +
-                          $"AR: {FormatValue(beatmap.AR)} | CS: {FormatValue(beatmap.CS)} | " +
-                          $"OD: {FormatValue(beatmap.Accuracy)} | HP: {FormatValue(beatmap.Drain)}");
+                          $"AR: {FormatValue(modded.ApproachRate)} | CS: {FormatValue(modded.CircleSize)} | " +
+                          $"OD: {FormatValue(modded.OverallDifficulty)} | HP: {FormatValue(modded.DrainRate)}");
         output.AppendLine();
         output.AppendLine("//👤Player info👤");
         output.AppendLine($"Profile: {userUrl}");

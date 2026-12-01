@@ -10,25 +10,20 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class DbCommand : CommandBase<Message>
+public sealed class DbCommand(BotContext database) : CommandBase<Message>
 {
-    private BotContext _database = null!;
+    private readonly BotContext _database = database;
 
     public static readonly string[] Commands = ["/db"];
     public static readonly string Description = "служебная команда базы данных";
 
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
         OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null || !osuUserInDatabase.IsAdmin)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.admin_accessDenied);
+            await Context.Reply.SendAsync(language.admin_accessDenied);
             return;
         }
 
@@ -42,7 +37,7 @@ public sealed class DbCommand : CommandBase<Message>
             else if (parameters[1] == "groups") count = _database.TelegramChats.Count(m => m.ChatId < 0);
             else throw new NotImplementedException();
 
-            await Context.Update.ReplyAsync(Context.BotClient, LocalizationMessageHelper.AdminCountFormat(language, parameters[1], $"{count}"));
+            await Context.Reply.SendAsync(LocalizationMessageHelper.AdminCountFormat(language, parameters[1], $"{count}"));
         }
         else if (parameters[0] == "astext")
         {
@@ -62,15 +57,14 @@ public sealed class DbCommand : CommandBase<Message>
                 throw new NotImplementedException();
             }
 
-            await Context.Update.ReplyDocumentAsync(Context.BotClient, InputFile.FromStream(stream, "table.txt"));
+            await Context.Reply.SendDocumentAsync(InputFile.FromStream(stream, "table.txt"));
         }
         else if (parameters[0] == "query")
         {
             var query = string.Join(" ", parameters[1..]);
             List<List<string>> response = _database.RawSqlQuery(query);
 
-            await Context.Update.ReplyDocumentAsync(Context.BotClient,
-                new InputFileStream(TextHelper.TextToStream(TextHelper.GetReadfriendlyTable(response))));
+            await Context.Reply.SendDocumentAsync(new InputFileStream(TextHelper.TextToStream(TextHelper.GetReadfriendlyTable(response))));
         }
         else
         {

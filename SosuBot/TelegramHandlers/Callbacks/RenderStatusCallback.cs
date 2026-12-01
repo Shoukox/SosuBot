@@ -8,18 +8,11 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Callbacks;
 
-public class RenderStatusCallback() : CommandBase<CallbackQuery>
+public class RenderStatusCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "render-status";
-    private ReplayRenderService _replayRenderService = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _replayRenderService = Context.ServiceProvider.GetRequiredService<ReplayRenderService>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    private readonly ReplayRenderService _replayRenderService = replayRenderService;
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -33,7 +26,7 @@ public class RenderStatusCallback() : CommandBase<CallbackQuery>
         ReplayRenderService.RenderJob? renderJob = await _replayRenderService.GetRenderJobInfo(jobId);
         if (renderJob == null)
         {
-            await Context.Update.AnswerAsync(Context.BotClient, language.callback_renderRequestNotFound, showAlert: true);
+            await Context.Reply.AnswerAsync(language.callback_renderRequestNotFound, showAlert: true);
             return;
         }
 
@@ -61,8 +54,7 @@ public class RenderStatusCallback() : CommandBase<CallbackQuery>
         {
             renderProgressText = language.callback_rendererUploadingVideo;
         }
-        await Context.Update.AnswerAsync(Context.BotClient, renderProgressText, showAlert: true);
+        await Context.Reply.AnswerAsync(renderProgressText, showAlert: true);
     }
 }
-
 

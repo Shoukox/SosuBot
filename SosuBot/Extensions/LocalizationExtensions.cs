@@ -1,5 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
-using SosuBot.Database;
+﻿using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Localization;
 using SosuBot.Localization.Languages;
@@ -14,19 +13,8 @@ public static class LocalizationExtensions
     private static readonly ILocalization GermanLocalization = new Deutsch();
     private static readonly ILocalization RussianLocalization = new Russian();
 
-    public static ILocalization GetLocalization<TUpdateType>(this ICommandContext<TUpdateType> context) where TUpdateType : class
-    {
-        BotContext database = context.ServiceProvider.GetRequiredService<BotContext>();
-
-        var chatId = context.Update switch
-        {
-            Message message => message.Chat.Id,
-            CallbackQuery callbackQuery => callbackQuery.Message?.Chat.Id,
-            _ => null
-        };
-
-        return database.GetLocalization(chatId);
-    }
+    public static ILocalization GetLocalization<TUpdateType>(this ICommandContext<TUpdateType> context)
+        where TUpdateType : class => context.Language;
 
     public static ILocalization GetLocalization(this BotContext database, long? chatId)
     {

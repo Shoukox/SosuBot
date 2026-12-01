@@ -66,9 +66,6 @@ public static class LocalizationMessageHelper
     public static string CommandSet(ILocalization language, params string[] values)
         => language.command_set.Fill(values);
 
-    public static string CommandUserBest(ILocalization language, params string[] values)
-        => language.command_userbest.Fill(values);
-
     public static string ReplayScoreNotFound(ILocalization language, string scoreLink)
         => language.replayRender_scoreNotFound.Fill([scoreLink]);
 
@@ -112,43 +109,5 @@ public static class LocalizationMessageHelper
     {
         var culture = CultureInfo.GetCultureInfoByIetfLanguageTag(language.last_humanizerCulture);
         return endedAtUtc.Humanize(dateToCompareAgainst: DateTime.UtcNow, culture: culture);
-    }
-
-    public static string UserProfileText(
-        ILocalization language,
-        ScoreHelper scoreHelper,
-        UserExtend user,
-        Playmode playmode,
-        double? currentPp,
-        string ppDifferenceText,
-        string accuracyDifferenceText,
-        string playTimeDifferenceText,
-        string achievementsTotalText)
-    {
-        DateTime.TryParse(user.JoinDate?.Value, out DateTime registerDateTime);
-        int achievementsCount = user.UserAchievements?.Length ?? 0;
-
-        return language.command_user.Fill([
-            $"{playmode.ToGamemode()}",
-            $"{UserHelper.GetUserProfileUrlWrappedInUsernameString(user.Id!.Value, user.Username!)}",
-            $"{UserHelper.GetUserRankText(user.Statistics!.GlobalRank)}",
-            $"{UserHelper.GetUserRankText(user.Statistics.CountryRank)}",
-            $"{UserHelper.CountryCodeToFlag(user.CountryCode ?? "nn")}",
-            $"{scoreHelper.GetFormattedNumConsideringNull(currentPp)}",
-            $"{ppDifferenceText}",
-            $"{user.Statistics.HitAccuracy:N2}%",
-            $"{accuracyDifferenceText}",
-            $"{user.Statistics.PlayCount:N0}",
-            $"{user.Statistics.PlayTime / 3600}",
-            $"{playTimeDifferenceText}",
-            $"{registerDateTime:dd.MM.yyyy HH:mm:ss}",
-            $"{achievementsCount}",
-            achievementsTotalText,
-            $"{user.Statistics.GradeCounts!.SSH}",
-            $"{user.Statistics.GradeCounts!.SH}",
-            $"{user.Statistics.GradeCounts!.SS}",
-            $"{user.Statistics.GradeCounts!.S}",
-            $"{user.Statistics.GradeCounts!.A}"
-        ]);
     }
 }

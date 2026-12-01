@@ -53,57 +53,6 @@ public static class StringExtensions
                 && char.IsLetter(keyvalue[0][0])).ToArray();
     }
 
-    /// <summary>
-    ///     Tries to convert the user's input into a <see cref="Ruleset" /> string
-    /// </summary>
-    /// <param name="text"></param>
-    /// <returns></returns>
-    public static string? ParseToRuleset(this string text)
-    {
-        text = text.Trim().ToLowerInvariant().Replace("mode=", "");
-
-        // user can type taiko/mania, but fruits can be written in another way
-        string[] possibilitiesOfFruitsInput = ["ctb", "catch", "fruits"];
-
-        // osu ruleset can be also written in some another way
-        string[] possibilitiesOfOsuInput = ["osu", "std", "standard", "standart"];
-
-        if (possibilitiesOfFruitsInput.Contains(text)) text = Ruleset.Fruits;
-        else if (possibilitiesOfOsuInput.Contains(text)) text = Ruleset.Osu;
-        else if (text is not Ruleset.Taiko and not Ruleset.Mania) return null;
-
-        return text;
-    }
-
-    /// <summary>
-    ///     Tries to convert a <see cref="Ruleset" /> string into a more readable and osu!user friendly version
-    /// </summary>
-    /// <param name="ruleset"></param>
-    /// <returns></returns>
-    public static string ParseRulesetToGamemode(this string ruleset)
-    {
-        return ruleset switch
-        {
-            Ruleset.Osu => "osu!std",
-            Ruleset.Mania => "osu!mania",
-            Ruleset.Taiko => "osu!taiko",
-            Ruleset.Fruits => "osu!catch",
-            _ => throw new NotImplementedException()
-        };
-    }
-
-    public static Playmode ParseRulesetToPlaymode(this string ruleset)
-    {
-        return ruleset switch
-        {
-            Ruleset.Osu => Playmode.Osu,
-            Ruleset.Taiko => Playmode.Taiko,
-            Ruleset.Fruits => Playmode.Catch,
-            Ruleset.Mania => Playmode.Mania,
-            _ => throw new NotImplementedException()
-        };
-    }
-
     public static string? EncodeHtml(this string? text)
     {
         return HttpUtility.HtmlEncode(text);

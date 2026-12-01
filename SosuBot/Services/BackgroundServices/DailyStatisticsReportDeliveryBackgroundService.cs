@@ -20,12 +20,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
     IServiceScopeFactory scopeFactory,
     ILogger<DailyStatisticsReportDeliveryBackgroundService> logger) : BackgroundService
 {
-    private const int MaxAttempts = 5;
-    private static readonly TimeSpan EmptyQueueDelay = TimeSpan.FromSeconds(2);
-    private static readonly TimeSpan ClaimFailureDelay = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(15);
-    private static readonly TimeSpan LeaseRenewalInterval = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan PerChatSendInterval = TimeSpan.FromMilliseconds(1100);
 
     private readonly string _workerId =
         $"{Environment.MachineName}:{Environment.ProcessId}:{Guid.NewGuid():N}";
@@ -41,7 +36,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
                 DeliveryKey? delivery = await ClaimPendingDeliveryAsync(stoppingToken);
                 if (delivery is null)
                 {
-                    await Task.Delay(EmptyQueueDelay, stoppingToken);
+                    await Task.Delay(OutboxDelivery.EmptyQueueDelay, stoppingToken);
                     continue;
                 }
 
@@ -54,7 +49,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
             catch (Exception exception)
             {
                 logger.LogError(exception, "Failed to claim a daily statistics report delivery");
-                await Task.Delay(ClaimFailureDelay, stoppingToken);
+                await Task.Delay(OutboxDelivery.ClaimFailureDelay, stoppingToken);
             }
         }
 
@@ -70,13 +65,13 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
         await using var transaction = await database.Database.BeginTransactionAsync(cancellationToken);
 
         // A process may stop during its final attempt. Once that lease expires,
-        // close the row instead of sending it more than MaxAttempts times.
+        // close the row instead of sending it more than OutboxDelivery.MaxAttempts times.
         await database.DailyStatisticsReportDeliveries
             .Where(delivery =>
                 delivery.SentAtUtc == null &&
                 delivery.CancelledAtUtc == null &&
                 delivery.FailedAtUtc == null &&
-                delivery.Attempts >= MaxAttempts &&
+                delivery.Attempts >= OutboxDelivery.MaxAttempts &&
                 (delivery.LockedUntilUtc == null || delivery.LockedUntilUtc <= now))
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(delivery => delivery.FailedAtUtc, _ => now)
@@ -90,7 +85,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
                 WHERE delivery."SentAtUtc" IS NULL
                   AND delivery."CancelledAtUtc" IS NULL
                   AND delivery."FailedAtUtc" IS NULL
-                  AND delivery."Attempts" < {{MaxAttempts}}
+                  AND delivery."Attempts" < {{OutboxDelivery.MaxAttempts}}
                   AND delivery."AvailableAtUtc" <= {{now}}
                   AND (delivery."LockedUntilUtc" IS NULL OR delivery."LockedUntilUtc" <= {{now}})
                   AND NOT EXISTS (
@@ -216,7 +211,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
                 linkPreviewOptions: LinkPreviewOptions.Disabled,
                 cancellationToken: operationCancellation.Token);
             telegramAccepted = true;
-            await Task.Delay(PerChatSendInterval, operationCancellation.Token);
+            await Task.Delay(OutboxDelivery.PerChatSendInterval, operationCancellation.Token);
         }
         finally
         {
@@ -271,10 +266,10 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
             return;
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        string lastError = TruncateError(exception);
+        string lastError = OutboxDelivery.ErrorText(exception);
         int updated;
 
-        if (delivery.Attempts >= MaxAttempts)
+        if (delivery.Attempts >= OutboxDelivery.MaxAttempts)
         {
             updated = await OwnedActiveDelivery(database, key, now)
                 .Where(item => item.Attempts == delivery.Attempts)
@@ -296,7 +291,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
         }
         else
         {
-            TimeSpan retryDelay = GetRetryDelay(delivery.Attempts);
+            TimeSpan retryDelay = OutboxDelivery.RetryDelay(delivery.Attempts);
             DateTimeOffset availableAt = now.Add(retryDelay);
             updated = await OwnedActiveDelivery(database, key, now)
                 .Where(item => item.Attempts == delivery.Attempts)
@@ -338,7 +333,7 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
         {
             while (!cancellationToken.IsCancellationRequested)
             {
-                await Task.Delay(LeaseRenewalInterval, cancellationToken);
+                await Task.Delay(OutboxDelivery.LeaseRenewalInterval, cancellationToken);
 
                 if (await TryRenewLeaseAsync(key, cancellationToken))
                     continue;
@@ -413,18 +408,6 @@ public sealed class DailyStatisticsReportDeliveryBackgroundService(
             item.LockedBy == _workerId &&
             item.LockedUntilUtc != null &&
             item.LockedUntilUtc > now);
-
-    private static TimeSpan GetRetryDelay(int attempt)
-    {
-        double seconds = Math.Min(300, 5 * Math.Pow(2, Math.Max(0, attempt - 1)));
-        return TimeSpan.FromSeconds(seconds);
-    }
-
-    private static string TruncateError(Exception exception)
-    {
-        string value = $"{exception.GetType().Name}: {exception.Message}";
-        return value.Length <= 2000 ? value : value[..2000];
-    }
 
     private static bool IsTerminal(DailyStatisticsReportDelivery delivery) =>
         delivery.SentAtUtc is not null ||

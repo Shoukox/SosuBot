@@ -1,8 +1,11 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
+using Microsoft.Extensions.DependencyInjection;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Beatmaps.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
+using SosuBot.Beatmaps;
 using SosuBot.Database;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
@@ -14,79 +17,54 @@ using Telegram.Bot.Types;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class OsuChatBeatmapLeaderboardCommand : CommandBase<Message>
+public sealed class OsuChatBeatmapLeaderboardCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, RateLimiterFactory rateLimiterFactory, BotContext database, BeatmapLookup beatmapLookup) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/beatmap_leaderboard", "/bl"];
     public static readonly string Description = "таблица лидеров чата на карте";
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
     private const string BeatmapLeaderboardApiRateLimitKey = "command:beatmap-leaderboard:osu-api";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-    private CachingHelper _cachingHelper = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private TokenBucketRateLimiter _beatmapLeaderboardApiRateLimiter = null!;
-    private BotContext _database = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-        _cachingHelper = Context.ServiceProvider.GetRequiredService<CachingHelper>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _beatmapLeaderboardApiRateLimiter =
-            _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.BeatmapLeaderboard);
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-    }
+    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+    private readonly ScoreHelper _scoreHelper = scoreHelper;
+    private readonly CachingHelper _cachingHelper = cachingHelper;
+    private readonly TokenBucketRateLimiter _beatmapLeaderboardApiRateLimiter =
+        rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.BeatmapLeaderboard);
+    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.Command);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.common_rateLimitSlowDown);
-            return;
-        }
 
         // OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         // if (osuUserInDatabase is null || !osuUserInDatabase.IsAdmin)
         // {
-        //     await Context.Update.ReplyAsync(Context.BotClient, language.beatmapLeaderboard_adminOnly);
+        //     await Context.Reply.SendAsync(language.beatmapLeaderboard_adminOnly);
         //     return;
         // }
         TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
 
-        int? beatmapId = chatInDatabase!.LastBeatmapId;
-        BeatmapsetExtended? beatmapset = null;
-        if (Context.Update.ReplyToMessage != null)
+        if (chatInDatabase is null)
         {
-            // bl with reply
-            var link = OsuHelper.ParseOsuBeatmapLink(Context.Update.ReplyToMessage?.GetAllLinks(), out var beatmapsetId, out beatmapId);
-            if (link is not null)
-            {
-                if (beatmapId is null && beatmapsetId is not null)
-                {
-                    await WaitForBeatmapLeaderboardApiRequestAsync();
-                    beatmapset = await _cachingHelper.GetOrCacheBeatmapset(beatmapsetId.Value, _osuApiV2);
-                    beatmapId = beatmapset!.Beatmaps![0].Id;
-                }
-            }
-        }
-
-        if (beatmapId == null)
-        {
-            await waitMessage.EditAsync(Context.BotClient, language.error_baseMessage + "\n" + language.beatmapLeaderboard_lastBeatmapNotFound);
+            await Context.Reply.SendAsync(language.error_baseMessage);
             return;
         }
 
+        (BeatmapRequest beatmapRequest, _) =
+            Context.Update.ToBeatmapRequest(OsuCommandArguments.GetParameters(Context.Update.Text!));
+        // Up to two osu! requests: the set of a set link and the beatmap.
         await WaitForBeatmapLeaderboardApiRequestAsync();
-        BeatmapExtended? beatmap = await _cachingHelper.GetOrCacheBeatmap(beatmapId!.Value, _osuApiV2);
-        if (beatmap == null)
+        BeatmapLookupResult beatmapResult = await beatmapLookup.FindAsync(beatmapRequest, Context.CancellationToken);
+        if (beatmapResult.Beatmap is not { } beatmap)
         {
-            await waitMessage.EditAsync(Context.BotClient, language.beatmapLeaderboard_failedBeatmapInfo);
+            await Context.Reply.SendAsync(beatmapResult.Outcome == BeatmapLookupOutcome.NotFound
+                ? language.beatmapLeaderboard_failedBeatmapInfo
+                : language.error_baseMessage + "\n" + language.beatmapLeaderboard_lastBeatmapNotFound);
             return;
         }
+
+        int beatmapId = beatmap.Id!.Value;
+        BeatmapsetExtended? beatmapset = beatmapResult.Beatmapset;
+        await beatmapLookup.RememberAsync(Context.Update.Chat.Id, beatmapId, Context.CancellationToken);
 
         if (beatmapset is null && beatmap.BeatmapsetId is { } beatmapsetIdForTitle)
         {
@@ -95,7 +73,7 @@ public sealed class OsuChatBeatmapLeaderboardCommand : CommandBase<Message>
         }
 
         var foundChatMembers = new List<OsuUser>();
-        chatInDatabase!.ExcludeFromChatstats = chatInDatabase.ExcludeFromChatstats ?? new List<long>();
+        chatInDatabase.ExcludeFromChatstats = chatInDatabase.ExcludeFromChatstats ?? new List<long>();
         foreach (var memberId in chatInDatabase.ChatMembers!)
         {
             OsuUser? foundMember = await _database.OsuUsers.FindAsync(memberId);
@@ -105,18 +83,18 @@ public sealed class OsuChatBeatmapLeaderboardCommand : CommandBase<Message>
         foundChatMembers = foundChatMembers.DistinctBy(m => m.OsuUserId).ToList();
 
         int estimatedSeconds = foundChatMembers.Count + (beatmapset is null ? 0 : 1);
-        await waitMessage.EditAsync(Context.BotClient, LocalizationMessageHelper.BeatmapLeaderboardProgress(language,
+        await Context.Reply.SendAsync(LocalizationMessageHelper.BeatmapLeaderboardProgress(language,
             $"{foundChatMembers.Count}",
             $"{estimatedSeconds:N0}"
         ));
 
-        Playmode playmode = (Playmode)(beatmap.ModeInt ?? 0);
+        Playmode playmode = Modes.FromId(beatmap.ModeInt) ?? Playmode.Osu;
         string ruleset = playmode.ToRuleset();
         List<OsuApi.BanchoV2.Models.Score> foundScores = new();
         foreach (OsuUser osuUser in foundChatMembers)
         {
             await WaitForBeatmapLeaderboardApiRequestAsync();
-            GetUserBeatmapScoreResponse? scores = await _osuApiV2.Beatmaps.GetUserBeatmapScore(beatmapId.Value, osuUser.OsuUserId, new() { Mode = ruleset });
+            GetUserBeatmapScoreResponse? scores = await _osuApiV2.Beatmaps.GetUserBeatmapScore(beatmapId, osuUser.OsuUserId, new() { Mode = ruleset });
             if (scores?.BeatmapUserScore?.Score is { } score)
             {
                 foundScores.Add(score);
@@ -126,16 +104,13 @@ public sealed class OsuChatBeatmapLeaderboardCommand : CommandBase<Message>
 
         string beatmapTitle = beatmapset?.Title?.EncodeHtml() ?? "—";
         string beatmapDifficulty = beatmap.Version?.EncodeHtml() ?? "—";
-        string beatmapStars = _scoreHelper.GetFormattedNumConsideringNull(
-            beatmap.DifficultyRating,
-            format: "N2",
-            round: false);
-        string sendMessage = $"<i>({ruleset.ParseRulesetToGamemode()})</i> <b>{beatmapTitle} [{beatmapDifficulty}]</b> — <b>{beatmapStars}⭐️</b>\n\n";
+        string beatmapStars = ScoreFormat.Stars(beatmap.DifficultyRating);
+        string sendMessage = $"<i>({playmode.ToGamemode()})</i> <b>{beatmapTitle} [{beatmapDifficulty}]</b> — <b>{beatmapStars}⭐️</b>\n\n";
 
         for (int i = 0; i < foundScores.Count; i++)
         {
             Score score = foundScores[i];
-            sendMessage += $"{i + 1}. <b>{score.User?.Username}</b> - <b><i>{_scoreHelper.GetFormattedNumConsideringNull(score.Accuracy * 100, round: false)}</i></b>%🎯 - {score.Statistics!.Miss}❌ - <b><u>{_scoreHelper.GetScoreUrlWrappedInString(score.Id!.Value, $"{score.Pp:N2}pp")}💪</u></b>\n";
+            sendMessage += $"{i + 1}. <b>{score.User?.Username}</b> - <b><i>{ScoreFormat.AccuracyOfFraction(score.Accuracy)}</i></b>%🎯 - {score.Statistics!.Miss}❌ - <b><u>{ScoreText.Link(score.Id!.Value, $"{score.Pp:N2}pp")}💪</u></b>\n";
         }
 
         if (foundScores.Count == 0)
@@ -143,7 +118,7 @@ public sealed class OsuChatBeatmapLeaderboardCommand : CommandBase<Message>
             sendMessage += language.beatmapLeaderboard_noScoresFromChat;
         }
 
-        await waitMessage.EditAsync(Context.BotClient, sendMessage);
+        await Context.Reply.SendAsync(sendMessage);
     }
 
     private Task WaitForBeatmapLeaderboardApiRequestAsync() =>

@@ -212,22 +212,42 @@ Use the `/help` command to get a summary about bot functionality.
 
 ## 🧠 Bot Commands
 
-Command list from the current in-bot `/help` text:
+`/start` greets the user, says what the bot does and, after the «Continue» button, asks two questions: whether `/user`
+and `/score` should answer with text or with pictures (saved per chat; in a group only admins can choose), and, in a
+private chat, the osu! nickname to link (a reply to the question works like `/set`). The question shows two examples
+side by side, `SosuBot/Resources/Start/text.png` and `pictures.png`: replace these files to change them.
+
+`/help` is a short message with a button per category (profile, scores, beatmaps, render, chat, bot); each category
+lists its commands with a description and an example. The texts live in the localization (`help_categories`).
+
+Command list:
+
+Where a command takes a nickname, it also takes an osu! profile link, a mention of a Telegram user, or a reply to
+their message: the bot then uses the account they linked with `/set`. Without any of these it uses your own.
+`/score` and `/scorep` read the beatmap from the replied message, so there a reply does not pick the player.
+
+Commands about a beatmap (`/score`, `/scorep`, `/calc`, `/beatmap_leaderboard`) take a link in the command, else the
+link in the replied message, else the last beatmap the bot showed in this chat. A link to a beatmapset without a
+difficulty means its hardest difficulty in the link's mode (`#osu`, `#taiko`, `#fruits`, `#mania`).
 
 * `/set [nickname]` - add/change your nickname in the bot.
 * `/mode [gamemode]` - change your default game mode.
-* `/user [nickname]` - short info about a player by username.
+* `/start` - welcome and setup: text or picture answers, linking your nickname.
+* `/help` - the commands by category, with examples.
+* `/user [nickname]` - short info about a player by username; answers like `/userp` in a chat that chose pictures.
 * `/userp [nickname]` - a player's profile as a picture with game mode buttons.
 * `/userid [user_id]` - short info about a player by user id.
-* `/last [nickname] [count]` - latest plays.
+* `/last [nickname] [count]` - latest plays; score cards (5 at most) in a chat that chose pictures.
 * `/lastpassed [nickname] [count]` - `/last` for passed scores only.
-* `/score [beatmap_link]` - your records on this map.
+* `/score [beatmap_link] [nickname] [gamemode]` - your (or the player's) records on this map, 5 per page with buttons;
+  answers like `/scorep` in a chat that chose pictures.
 * `/scorep [beatmap_link]` - your best record on this map as a picture over the map's background.
 * `/osucard [nickname] [gamemode]` - a profile card with the player's skills.
-* `/videopreview <text>` - reply to an osu! score link with this command to generate a video thumbnail.
+* `/videopreview <text>` - reply to an osu! score link with this command to generate a video thumbnail
+  (works, but is not shown in `/help`).
   The text supports nested `[color=#RRGGBB]...[/color]` and `[glow=0..40]...[/glow]` BB codes.
 * `/userbest [nickname] [gamemode]` - player's best plays.
-* `/compare [nickname1] [nickname2] [gamemode]` - compare players.
+* `/compare [nickname1] [nickname2] [gamemode]` - compare players; as a reply, compares you with the message author.
 * `/chatstats [gamemode]` - top 10 players in this chat.
 * `/exclude [nickname]` - exclude a user from chat top 10.
 * `/include [nickname]` - include a user back into chat top 10.
@@ -241,11 +261,13 @@ Command list from the current in-bot `/help` text:
 * `/settings` - replay renderer settings.
 * `/setskin` - send your skin to the bot.
 * `/info` - latest info about your osu profile from the bot.
-* `/lang` - change bot language.
+* `/calc [beatmap_link] [stats or accuracy] [mods]` - pp calculator for the map; the format depends on its ruleset.
+* `/botlang` - change bot language.
 
-Additional behavior from help text:
+Additional behavior:
 
-* If you send a beatmap link, the bot sends short map information.
+* If you send a beatmap link, the bot sends short map information; score and profile links work too. In a chat that
+  chose pictures these come as cards: the beatmap with pp, the score card, the profile picture.
 * To prevent that, add `-` at the end of the beatmap link.
 * If you send an `.osr` replay file, the bot answers with a card of the play (player, beatmap, score, pp, FC and SS pp) and suggests `/render`.
 
@@ -417,7 +439,7 @@ Core frameworks and packages currently used in this repository:
 * **Sentry.Extensions.Logging** (`6.12.1`)
 * **System.Threading.RateLimiting** (`10.0.15`)
 * **SixLabors.ImageSharp** (`3.2.0`) / **ImageSharp.Drawing** (`2.2.0`)
-* **ppy.osu rulesets** (`2026.1026.0`)
+* **ppy.osu rulesets** (`2026.1124.0`), and **rosu-pp** (fork `Shoukox/rosu-pp`) for beatmaps too long for them
 
 > Versions above are taken from the current `.csproj` files and may change over time.
 

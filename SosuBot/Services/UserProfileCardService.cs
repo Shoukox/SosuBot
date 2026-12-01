@@ -24,8 +24,6 @@ public sealed class UserProfileCardService(OsuProfileImageService images, UserPr
     {
         UserStatistics? statistics = user.Statistics;
         GradeCounts? grades = statistics?.GradeCounts;
-        bool registered = DateTime.TryParse(user.JoinDate?.Value, CultureInfo.InvariantCulture,
-            DateTimeStyles.AdjustToUniversal, out DateTime registeredAt);
 
         return new UserProfileCardData
         {
@@ -51,7 +49,7 @@ public sealed class UserProfileCardService(OsuProfileImageService images, UserPr
             SilverS = grades?.SH,
             S = grades?.S,
             A = grades?.A,
-            Registered = registered ? registeredAt.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : null,
+            Registered = UserProfileText.RegisteredAt(user)?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
             Achievements = $"{user.UserAchievements?.Length ?? 0}/{OsuConstants.TotalAchievementsCount}"
         };
     }

@@ -10,6 +10,17 @@ namespace SosuBot.Extensions;
 
 public static class BotContextExtensions
 {
+    /// <summary>How commands and link answers that can answer either way answer in the chat (chosen in /start).</summary>
+    public static Task<ReplyStyle> ReplyStyleOfAsync(this BotContext database, long chatId,
+        CancellationToken cancellationToken) =>
+        database.TelegramChats.Where(chat => chat.ChatId == chatId).Select(chat => chat.ReplyStyle)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>Whether the chat chose pictures for the answers that can be text or a picture.</summary>
+    public static async Task<bool> WantsPicturesAsync(this BotContext database, long chatId,
+        CancellationToken cancellationToken) =>
+        await database.ReplyStyleOfAsync(chatId, cancellationToken) == ReplyStyle.Pictures;
+
     public static async Task AddOrUpdateTelegramChat(
         this BotContext database,
         Message message,

@@ -1,10 +1,14 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using SosuBot.Helpers.OutputText;
+using SosuBot.Graphics;
+using Microsoft.Extensions.DependencyInjection;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
 using SosuBot.Database.Models;
+using SosuBot.Calculators;
 using SosuBot.Extensions;
+using SosuBot.PerformanceCalculator;
 using SosuBot.Localization;
 using SosuBot.TelegramHandlers.Abstract;
 using Telegram.Bot.Exceptions;
@@ -13,102 +17,34 @@ using Telegram.Bot.Types.ReplyMarkups;
 
 namespace SosuBot.TelegramHandlers.Callbacks;
 
-public class OsuUserBestCallback : CommandBase<CallbackQuery>
+public class OsuUserBestCallback(BanchoApiV2 osuApiV2) : CommandBase<CallbackQuery>
 {
-    public static readonly string Command = "userbest";
-    private BanchoApiV2 _osuApiV2 = null!;
-    private ScoreHelper _scoreHelper = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _osuApiV2 = Context.ServiceProvider.GetRequiredService<BanchoApiV2>();
-        _scoreHelper = Context.ServiceProvider.GetRequiredService<ScoreHelper>();
-    }
+    public static readonly string Command = UserBestPages.CallbackCommand;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-
-        var parameters = Context.Update.Data!.Split(' ');
-        var directionOfPaging = parameters[1];
-        var page = int.Parse(parameters[2]);
-        var playmode = (Playmode)int.Parse(parameters[3]);
-        var osuUserId = long.Parse(parameters[4]);
-        var osuUsername = string.Join(" ", parameters[5..]);
-
-        var chatId = Context.Update.Message!.Chat.Id;
-
-        Score[] scores;
-        GetUserScoresResponse userScoreResponse;
-        int offset = 0;
-
-        if (directionOfPaging == "next")
+        if (UserBestPages.Parse(Context.Update.Data) is not { } request)
         {
-            offset = 5 * (page + 1);
-            page += 1;
-        }
-        else if (directionOfPaging == "previous")
-        {
-            if (page == 0)
-            {
-                await Context.Update.AnswerAsync(Context.BotClient);
-                return;
-            }
-            offset = 5 * (page - 1);
-            page -= 1;
-        }
-
-        userScoreResponse = (await _osuApiV2.Users.GetUserScores(osuUserId, ScoreType.Best,
-            new GetUserScoreQueryParameters { Mode = playmode.ToRuleset(), Limit = 5, Offset = offset }))!;
-        scores = userScoreResponse.Scores;
-        if (scores.Length == 0)
-        {
-            await Context.Update.AnswerAsync(Context.BotClient);
+            await Context.Reply.AnswerAsync();
             return;
         }
 
-        var textToSend = $"{UserHelper.GetUserProfileUrlWrappedInUsernameString((int)osuUserId, osuUsername)} (<b>{playmode.ToGamemode()}</b>)\n\n";
-        var index = page * 5;
-        foreach (Score score in scores)
+        Score[] scores = (await osuApiV2.Users.GetUserScores(request.PlayerId, ScoreType.Best,
+            new GetUserScoreQueryParameters
+            {
+                Mode = request.Mode.ToRuleset(), Limit = UserBestPages.PageSize, Offset = request.Page * UserBestPages.PageSize
+            }))?.Scores ?? [];
+        // Past the last page there is nothing to show; the message stays as it is.
+        if (scores.Length == 0)
         {
-            // should be equal to the variant from OsuUserbestCommand
-            string fcText = " (" + (score.IsPerfectCombo!.Value ? "PFC" : "notPFC") + ")";
-
-            textToSend += LocalizationMessageHelper.CommandUserBest(language,
-                $"{index + 1}",
-                $"{_scoreHelper.GetScoreRankEmoji(score.Rank)}{_scoreHelper.ParseScoreRank(score.Rank!)}",
-                $"{score.BeatmapId}",
-                $"{score.Beatmapset!.Title.EncodeHtml()}",
-                $"{score.Beatmap!.Version.EncodeHtml()}",
-                $"{score.Beatmapset.Status}",
-                $"{_scoreHelper.GetScoreStatisticsText(score.Statistics!, playmode)}",
-                $"{score.Statistics!.Miss}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Accuracy * 100, round: false)}",
-                $"{_scoreHelper.GetModsText(score.Mods!)}",
-                $"{score.MaxCombo}",
-                $"{fcText}",
-                $"{_scoreHelper.GetFormattedNumConsideringNull(score.Pp)}"
-            );
-            index += 1;
+            await Context.Reply.AnswerAsync();
+            return;
         }
 
-        var ik = new InlineKeyboardMarkup(
-            new InlineKeyboardButton("Previous")
-            { CallbackData = $"userbest previous {page} {(int)playmode} {osuUserId} {osuUsername}" },
-            new InlineKeyboardButton("Next")
-            { CallbackData = $"userbest next {page} {(int)playmode} {osuUserId} {osuUsername}" });
-
-        try
-        {
-            await Context.Update.Message!.EditAsync(Context.BotClient, textToSend, replyMarkup: ik);
-        }
-        catch (ApiRequestException e) when (e.ErrorCode == 400)
-        {
-            await Context.Update.AnswerAsync(Context.BotClient);
-        }
+        await Context.Reply.SendAsync(
+            UserBestPages.Text(language, request.PlayerId, request.PlayerName, request.Mode, scores, request.Page),
+            replyMarkup: UserBestPages.Keyboard(request.Page, request.PlayerId, request.Mode, request.PlayerName));
+        await Context.Reply.AnswerAsync();
     }
 }
-
-
-

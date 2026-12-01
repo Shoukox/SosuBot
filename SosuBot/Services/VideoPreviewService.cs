@@ -1,9 +1,13 @@
+using SosuBot.Helpers.OutputText;
 using Microsoft.Extensions.Logging;
 using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Clients.Beatmaps.HttpIO;
 using OsuApi.BanchoV2.Clients.Users.HttpIO;
 using OsuApi.BanchoV2.Models;
 using OsuApi.BanchoV2.Users.Models;
+using SosuBot.Calculators;
+using SosuBot.Database.Models;
+using SosuBot.Extensions;
 using SosuBot.Graphics;
 using SosuBot.Graphics.Models;
 using SosuBot.Helpers;
@@ -19,20 +23,20 @@ public sealed class VideoPreviewService
     private readonly BanchoApiV2 _osuApi;
     private readonly CachingHelper _cachingHelper;
     private readonly ScorePreviewGenerator _generator;
-    private readonly HttpClient _httpClient;
+    private readonly OsuProfileImageService _images;
     private readonly ILogger<VideoPreviewService> _logger;
 
     public VideoPreviewService(
         BanchoApiV2 osuApi,
         CachingHelper cachingHelper,
         ScorePreviewGenerator generator,
-        IHttpClientFactory httpClientFactory,
+        OsuProfileImageService images,
         ILogger<VideoPreviewService> logger)
     {
         _osuApi = osuApi;
         _cachingHelper = cachingHelper;
         _generator = generator;
-        _httpClient = httpClientFactory.CreateClient("CustomHttpClient");
+        _images = images;
         _logger = logger;
     }
 
@@ -68,26 +72,18 @@ public sealed class VideoPreviewService
             if (user is null || string.IsNullOrWhiteSpace(user.Username))
                 return VideoPreviewGenerationResult.MissingData();
 
-            GetBeatmapAttributesResponse? attributes = await _osuApi.Beatmaps.GetBeatmapAttributes(
-                beatmap.Id.Value,
-                new GetBeatmapAttributesRequest { Mods = score.Mods ?? [] },
-                cancellationToken);
+            string[] mods = ModsText.Acronyms(score.Mods);
+            var mode = Modes.FromId(score.RulesetId) ?? Modes.FromId(beatmap.ModeInt) ?? Playmode.Osu;
+            OsuStarRatings.Rating rating = await OsuStarRatings.GetAsync(_osuApi, beatmap.Id.Value, mode, score.Mods,
+                _logger, cancellationToken);
+            double bpm = ModdedBeatmap.Of(beatmap, mode, (score.Mods ?? []).ToOsuMods(mode)).Bpm;
+            double starRating = rating.Stars ?? score.Beatmap?.DifficultyRating ?? beatmap.DifficultyRating ?? 0;
 
-            string[] mods = (score.Mods ?? [])
-                .Select(mod => mod.Acronym?.ToUpperInvariant())
-                .OfType<string>()
-                .ToArray();
-            double bpm = ApplyClockRate(beatmap.BPM ?? 0, mods);
-            double starRating = attributes?.DifficultyAttributes?.StarRating ??
-                                score.Beatmap?.DifficultyRating ?? beatmap.DifficultyRating ?? 0;
-
-            Task<byte[]?> backgroundTask = DownloadFirstAvailableImageAsync(
-                [GetBeatmapBackgroundUrl(beatmap.BeatmapsetId.Value), beatmapset.Covers?.Cover2x],
-                MaximumBackgroundBytes,
-                cancellationToken);
-            Task<byte[]?> avatarTask = DownloadImageAsync(user.AvatarUrl, MaximumAvatarBytes, cancellationToken);
-            Task<byte[]?> flagTask = DownloadImageAsync(GetFlagUrl(user.CountryCode), MaximumFlagBytes,
-                cancellationToken);
+            Task<byte[]?> backgroundTask = _images.DownloadBeatmapBackgroundAsync(beatmap.BeatmapsetId.Value,
+                cancellationToken, MaximumBackgroundBytes);
+            Task<byte[]?> avatarTask = _images.DownloadImageAsync(user.AvatarUrl, cancellationToken, MaximumAvatarBytes);
+            Task<byte[]?> flagTask = _images.DownloadImageAsync(GetFlagUrl(user.CountryCode), cancellationToken,
+                MaximumFlagBytes);
             await Task.WhenAll(backgroundTask, avatarTask, flagTask);
 
             using MemoryStream preview = _generator.Generate(new ScorePreviewData
@@ -95,7 +91,7 @@ public sealed class VideoPreviewService
                 BeatmapTitle = beatmapset.Title,
                 DifficultyName = beatmap.Version,
                 Username = user.Username,
-                Rank = score.Rank ?? "F",
+                Rank = ScoreFormat.RankOf(score.Rank, score.Passed),
                 BackgroundImage = await backgroundTask,
                 AvatarImage = await avatarTask,
                 CountryFlagImage = await flagTask,
@@ -128,65 +124,11 @@ public sealed class VideoPreviewService
         }
     }
 
-    private async Task<byte[]?> DownloadImageAsync(string? imageUrl, int maximumBytes,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(imageUrl))
-            return null;
-
-        if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out Uri? uri))
-            uri = new Uri(new Uri("https://osu.ppy.sh"), imageUrl);
-
-        try
-        {
-            using HttpResponseMessage response = await _httpClient.GetAsync(uri,
-                HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > maximumBytes)
-                return null;
-
-            byte[] content = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            return content.Length <= maximumBytes ? content : null;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Could not download score-preview image from {ImageUrl}", uri);
-            return null;
-        }
-    }
-
-    private async Task<byte[]?> DownloadFirstAvailableImageAsync(IEnumerable<string?> imageUrls, int maximumBytes,
-        CancellationToken cancellationToken)
-    {
-        foreach (string? imageUrl in imageUrls.Where(url => !string.IsNullOrWhiteSpace(url)))
-        {
-            byte[]? image = await DownloadImageAsync(imageUrl, maximumBytes, cancellationToken);
-            if (image is not null)
-                return image;
-        }
-
-        return null;
-    }
-
-    private static double ApplyClockRate(double bpm, IReadOnlyCollection<string> mods)
-    {
-        if (mods.Any(mod => mod is "DT" or "NC"))
-            return bpm * 1.5;
-        if (mods.Any(mod => mod is "HT" or "DC"))
-            return bpm * 0.75;
-        return bpm;
-    }
-
     private static string? GetFlagUrl(string? countryCode) => string.IsNullOrWhiteSpace(countryCode)
         ? null
         : $"https://osu.ppy.sh/images/flags/{countryCode.ToUpperInvariant()}.png";
 
-    private static string GetBeatmapBackgroundUrl(int beatmapsetId) =>
-        $"https://assets.ppy.sh/beatmaps/{beatmapsetId}/covers/raw.jpg";
+
 }
 
 public enum VideoPreviewGenerationFailure

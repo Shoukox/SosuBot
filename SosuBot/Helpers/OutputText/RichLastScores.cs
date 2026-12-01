@@ -53,7 +53,7 @@ public static class RichLastScores
             if (i > 0) html.Append("<hr/>");
 
             string counter = entries.Count > 1 ? $"{i + 1}. " : "";
-            string cover = string.Format(OsuConstants.BeatmapsCover, entry.BeatmapsetId);
+            string cover = OsuConstants.BeatmapCover(entry.BeatmapsetId);
             html.Append($"<figure><img src=\"{cover}\"/><figcaption>{counter}<b>{entry.TitleHtml}</b> [{entry.VersionHtml}]" +
                         $"<cite>{entry.Status} · {entry.StarsText}⭐</cite></figcaption></figure>");
 
@@ -63,7 +63,7 @@ public static class RichLastScores
                         $"<td align=\"center\">{entry.AccuracyText}%</td>" +
                         $"<td align=\"center\">{entry.Combo}x/{entry.MaxComboText}x</td></tr></table>");
 
-            string globalRank = entry.GlobalRank is { } rank ? $"<mark>Global #{rank}</mark> · " : "";
+            string globalRank = entry.GlobalRank is { } rank ? $"<mark>{language.last_globalRank.Fill([$"{rank}"])}</mark> · " : "";
             html.Append($"<p>{globalRank}➕<b>{entry.ModsText}</b> · {entry.HitsText}/{entry.Misses}❌ · " +
                         $"{entry.CompletionText}% {language.richLast_completion}<br/><i>{entry.IfFcText}</i></p>");
 

@@ -1,4 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
 using System.Globalization;
 using Microsoft.Extensions.Logging;
 using SosuBot.Database;
@@ -14,48 +13,29 @@ using static SosuBot.Services.ReplayRenderService;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class PostVideoCommand : CommandBase<Message>
+public sealed class PostVideoCommand(ReplayRenderPreparationService preparationService, ReplayRenderWorkflowService workflowService, ReplayRenderPresentationService presentationService, PostVideoArtifactService artifactService, BotContext database, ILogger<PostVideoCommand> logger) : CommandBase<Message>
 {
     private const int VideoWidth = 2560;
     private const int VideoHeight = 1440;
 
     public static readonly string[] Commands = ["/postvideo"];
     public static readonly string Description = "подготовить видео для публикации по score";
-    private ReplayRenderPreparationService _preparationService = null!;
-    private ReplayRenderWorkflowService _workflowService = null!;
-    private ReplayRenderPresentationService _presentationService = null!;
-    private PostVideoArtifactService _artifactService = null!;
-    private RateLimiterFactory _rateLimiterFactory = null!;
-    private BotContext _database = null!;
-    private ILogger<PostVideoCommand> _logger = null!;
-
-    public override async Task BeforeExecuteAsync()
-    {
-        await base.BeforeExecuteAsync();
-        _preparationService = Context.ServiceProvider.GetRequiredService<ReplayRenderPreparationService>();
-        _workflowService = Context.ServiceProvider.GetRequiredService<ReplayRenderWorkflowService>();
-        _presentationService = Context.ServiceProvider.GetRequiredService<ReplayRenderPresentationService>();
-        _artifactService = Context.ServiceProvider.GetRequiredService<PostVideoArtifactService>();
-        _rateLimiterFactory = Context.ServiceProvider.GetRequiredService<RateLimiterFactory>();
-        _database = Context.ServiceProvider.GetRequiredService<BotContext>();
-        _logger = Context.ServiceProvider.GetRequiredService<ILogger<PostVideoCommand>>();
-    }
+    public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.RenderCommand;
+    private readonly ReplayRenderPreparationService _preparationService = preparationService;
+    private readonly ReplayRenderWorkflowService _workflowService = workflowService;
+    private readonly ReplayRenderPresentationService _presentationService = presentationService;
+    private readonly PostVideoArtifactService _artifactService = artifactService;
+    private readonly BotContext _database = database;
+    private readonly ILogger<PostVideoCommand> _logger = logger;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TokenBucketRateLimiter rateLimiter = _rateLimiterFactory.Get(
-            RateLimiterFactory.RateLimitPolicy.RenderCommand);
-        if (!await rateLimiter.IsAllowedAsync($"{Context.Update.From!.Id}"))
-        {
-            await Context.Update.ReplyAsync(Context.BotClient, language.replayRender_rateLimit);
-            return;
-        }
 
         OsuUser? osuUser = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUser is null)
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.error_userNotSetHimself);
+            await Context.Reply.SendAsync(language.error_userNotSetHimself);
             return;
         }
 
@@ -64,11 +44,11 @@ public sealed class PostVideoCommand : CommandBase<Message>
                 out long scoreId,
                 out string scoreLink))
         {
-            await Context.Update.ReplyAsync(Context.BotClient, language.postVideo_usage);
+            await Context.Reply.SendAsync(language.postVideo_usage);
             return;
         }
 
-        Message waitMessage = await Context.Update.ReplyAsync(Context.BotClient, language.waiting);
+        await Context.Reply.WaitAsync();
         ReplayRenderPreparationResult preparation = await _preparationService.PrepareScoreAsync(
             scoreId,
             scoreLink,
@@ -78,7 +58,7 @@ public sealed class PostVideoCommand : CommandBase<Message>
         {
             await _presentationService.EditPreparationFailureAsync(
                 Context.BotClient,
-                waitMessage,
+                Context.Reply.Message!,
                 language,
                 preparation);
             return;
@@ -97,7 +77,7 @@ public sealed class PostVideoCommand : CommandBase<Message>
             };
             ReplayRenderWorkflowResult render = await _workflowService.QueueAndWaitAsync(
                 Context.BotClient,
-                waitMessage,
+                Context.Reply.Message!,
                 language,
                 preparedReplay.ReplayStream,
                 renderSettings,

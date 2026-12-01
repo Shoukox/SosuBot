@@ -36,6 +36,7 @@
         <ProjectReference Include="..\SosuBot.Graphics\SosuBot.Graphics.csproj" />
         <ProjectReference Include="..\SosuBot.Localization\SosuBot.Localization.csproj" />
         <ProjectReference Include="..\SosuBot.PerformanceCalculator\SosuBot.PerformanceCalculator.csproj" />
+        <ProjectReference Include="..\SosuBot.Shared\SosuBot.Shared.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -43,15 +44,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <None Update="appsettings.Development1.json">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Update="appsettings.Development.Test.json">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
-        <None Update="appsettings.Development.json">
-          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-        </None>
         <None Update="appsettings.Development.json">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
@@ -62,6 +54,10 @@
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
         <None Update="ai-bot-commands.txt">
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+        <!-- The two examples /start shows for its question about text or picture answers. -->
+        <None Update="Resources\Start\*.png">
           <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
     </ItemGroup>

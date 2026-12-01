@@ -46,7 +46,6 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         CreateBotCommand(ReplayRenderCommand.Commands[0], ReplayRenderCommand.Description),
         CreateBotCommand(RenderSettingsCommand.Commands[0], RenderSettingsCommand.Description),
         CreateBotCommand(RenderSkinSetCommand.Commands[0], RenderSkinSetCommand.Description),
-        CreateBotCommand(GetSkinCommand.Commands[0], GetSkinCommand.Description),
         CreateBotCommand(RenderCursorSizeCommand.Commands[0], RenderCursorSizeCommand.Description),
         CreateBotCommand(RenderScrollSpeedCommand.Commands[0], RenderScrollSpeedCommand.Description),
         CreateBotCommand(GetRankingCommand.Commands[0], GetRankingCommand.Description),
@@ -89,17 +88,23 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         RegisterCommand<OsuChatstatsIncludeCommand>(OsuChatstatsIncludeCommand.Commands);
         RegisterCommand<TopicBotCommand>(TopicBotCommand.Commands);
         RegisterCommand<OsuCompareCommand>(OsuCompareCommand.Commands);
-        RegisterCommandWithParameters(OsuLastCommand.Commands, () => new OsuLastCommand());
+        RegisterCommand<OsuLastCommand>(OsuLastCommand.Commands);
         RegisterCommand<OsuLastBestCommand>(OsuLastBestCommand.Commands);
         RegisterCommand<OsuLastWithCoverCommand>(OsuLastWithCoverCommand.Commands);
         RegisterCommand<OsuLastPassedCommand>(OsuLastPassedCommand.Commands);
         RegisterCommand<OsuLastRichCommand>(OsuLastRichCommand.Commands);
-        RegisterCommandWithParameters(OsuUserCommand.Commands, () => new OsuUserCommand());
+        RegisterCommand<OsuUserCommand>(OsuUserCommand.Commands);
         RegisterCommand<OsuUserIdCommand>(OsuUserIdCommand.Commands);
         RegisterCommand<OsuUserWidgetCommand>(OsuUserWidgetCommand.Commands);
         RegisterCommand<OsuUserPictureCommand>(OsuUserPictureCommand.Commands);
         RegisterCommand<OsuScoreCommand>(OsuScoreCommand.Commands);
         RegisterCommand<OsuScorePictureCommand>(OsuScorePictureCommand.Commands);
+        // In a chat that chose pictures in /start, /user and /score answer like /userp and /scorep, /last with score cards.
+        RegisterPictureVariant<OsuUserPictureCommand>(OsuUserCommand.Commands);
+        RegisterPictureVariant<OsuScorePictureCommand>(OsuScoreCommand.Commands);
+        RegisterPictureVariant<OsuLastPictureCommand>(OsuLastWithCoverCommand.Commands);
+        RegisterPictureVariant<OsuLastPictureCommand>(OsuLastCommand.Commands);
+        RegisterPictureVariant<OsuLastPassedPictureCommand>(OsuLastPassedCommand.Commands);
         RegisterCommand<MsgCommand>(MsgCommand.Commands);
         RegisterCommand<DbCommand>(DbCommand.Commands);
         RegisterCommand<CustomCommand>(CustomCommand.Commands);
@@ -112,7 +117,6 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         RegisterCommand<GetRankingCommand>(GetRankingCommand.Commands);
         RegisterCommand<ReplayRenderCommand>(ReplayRenderCommand.Commands);
         RegisterCommand<RenderSkinSetCommand>(RenderSkinSetCommand.Commands);
-        RegisterCommand<GetSkinCommand>(GetSkinCommand.Commands);
         RegisterCommand<RenderCursorSizeCommand>(RenderCursorSizeCommand.Commands);
         RegisterCommand<RenderScrollSpeedCommand>(RenderScrollSpeedCommand.Commands);
         RegisterCommand<RenderSettingsCommand>(RenderSettingsCommand.Commands);
@@ -134,6 +138,9 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         RegisterCallback<RenderCancelCallback>(RenderCancelCallback.Command);
         RegisterCallback<RenderSettingsCallback>(RenderSettingsCallback.Command);
         RegisterCallback<SetLanguageCallback>(SetLanguageCallback.Command);
+        RegisterCallback<StartCallback>(StartCallback.Command);
+        RegisterCallback<HelpCallback>(HelpCallback.Command);
+        RegisterCallback<OsuScoreCallback>(OsuScoreCallback.Command);
     }
 
     void RegisterCommand<T>(IEnumerable<string> commands) where T : CommandBase<Message>
@@ -142,23 +149,19 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         string metricName = commandNames.First();
         foreach (var cmd in commandNames)
         {
-            UpdateHandler.Commands[cmd] = () => ActivatorUtilities.CreateInstance<T>(serviceProvider);
+            UpdateHandler.Commands[cmd] = provider => ActivatorUtilities.CreateInstance<T>(provider);
             UpdateHandler.CommandMetricNames[cmd] = metricName;
         }
     }
-    void RegisterCommandWithParameters(IEnumerable<string> commands, Func<CommandBase<Message>> factory)
+    void RegisterPictureVariant<T>(IEnumerable<string> textCommands) where T : CommandBase<Message>
     {
-        string[] commandNames = commands.ToArray();
-        string metricName = commandNames.First();
-        foreach (var cmd in commandNames)
-        {
-            UpdateHandler.Commands[cmd] = factory;
-            UpdateHandler.CommandMetricNames[cmd] = metricName;
-        }
+        foreach (string cmd in textCommands)
+            UpdateHandler.PictureCommands[cmd] = provider => ActivatorUtilities.CreateInstance<T>(provider);
     }
+
     void RegisterCallback<T>(string callbackData) where T : CommandBase<CallbackQuery>
     {
-        UpdateHandler.Callbacks[callbackData] = () => ActivatorUtilities.CreateInstance<T>(serviceProvider);
+        UpdateHandler.Callbacks[callbackData] = provider => ActivatorUtilities.CreateInstance<T>(provider);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
