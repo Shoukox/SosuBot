@@ -304,6 +304,8 @@ public sealed class Russian : ILocalization
 
     public string group_onlyForGroups => "Только для групп.";
     public string group_onlyForAdmins => "Только для админов.";
+    public string group_settingsOnlyForAdmins =>
+        "Ты не являешься администратором этой группы, поэтому настройки языка и режима ответов бота не будут изменены в этой группе твоими запросами.";
     public string topicBot_usage =>
         "Использование: <code>/topicbot deny [topic_id]</code>, <code>/topicbot allow [topic_id]</code> или <code>/topicbot list</code>.\n" +
         "Если ID не указан, команда применяется к текущей теме.";

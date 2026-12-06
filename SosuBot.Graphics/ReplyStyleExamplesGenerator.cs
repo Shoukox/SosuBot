@@ -16,7 +16,7 @@ namespace SosuBot.Graphics;
 public sealed class ReplyStyleExamplesGenerator
 {
     public const int Width = 1600;
-    public const int Height = 1000;
+    public const int Height = 830;
     private const int Margin = 48, Gap = 48, LabelHeight = 110;
 
     private readonly FontFamily _extraBold = CardFonts.Shared.ExtraBold;

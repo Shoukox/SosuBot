@@ -15,14 +15,12 @@ public sealed class SetLanguageCallback(BotContext database) : CommandBase<Callb
 {
     public static readonly string Command = "lang";
 
-    private readonly BotContext _database = database;
-
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
         if (!await TelegramHelper.IsGroupAdmin(Context.BotClient, Context.Update.Message!.Chat, Context.Update.From.Id))
         {
-            await Context.Reply.AnswerAsync(language.group_onlyForAdmins, showAlert: true);
+            await Context.Reply.AnswerAsync(language.group_settingsOnlyForAdmins, showAlert: true);
             return;
         }
 
@@ -36,7 +34,7 @@ public sealed class SetLanguageCallback(BotContext database) : CommandBase<Callb
             return;
         }
 
-        TelegramChat? chat = await _database.TelegramChats.FindAsync(chatId.Value);
+        TelegramChat? chat = await database.TelegramChats.FindAsync(chatId.Value);
         if (chat is null)
         {
             await Context.Reply.AnswerAsync();

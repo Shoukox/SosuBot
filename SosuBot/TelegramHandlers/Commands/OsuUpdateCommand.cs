@@ -20,17 +20,13 @@ public sealed class OsuUpdateCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelp
 {
     public static readonly string[] Commands = ["/info", "/update", "/upd", "/up"];
     public static readonly string Description = "[user] обновить информацию об игроке";
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
-    private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly BotContext _database = database;
-    private readonly HybridCache _cache = cache;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
         await Context.Reply.WaitAsync();
 
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null)
         {
             await Context.Reply.SendAsync(language.error_userNotSetHimself);
@@ -45,13 +41,13 @@ public sealed class OsuUpdateCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelp
         }
 
         string cacheKey = $"osuinfo:{osuUserInDatabase.OsuUserId}:{language.last_humanizerCulture}";
-        if (await _cache.GetOrCreateAsync<string>(cacheKey, null!, new() { Flags = HybridCacheEntryFlags.DisableUnderlyingData }) is { } sendMessage)
+        if (await cache.GetOrCreateAsync<string>(cacheKey, null!, new() { Flags = HybridCacheEntryFlags.DisableUnderlyingData }) is { } sendMessage)
         {
             await Context.Reply.SendAsync(sendMessage);
             return;
         }
 
-        var userScores = _database.ScoreEntity.Where(m => m.ScoreJson.UserId == osuUserInDatabase!.OsuUserId).ToList();
+        var userScores = database.ScoreEntity.Where(m => m.ScoreJson.UserId == osuUserInDatabase!.OsuUserId).ToList();
         bool uzbekPlayer = userScores.Count > 0;
 
         sendMessage = language.update_info_header.Fill([
@@ -85,7 +81,7 @@ public sealed class OsuUpdateCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelp
         }
 
         string playerRuleset = osuUserInDatabase.OsuMode.ToRuleset();
-        GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(osuUserInDatabase.OsuUserId, ScoreType.Best, new() { Limit = 200, Mode = playerRuleset });
+        GetUserScoresResponse? userBestScores = await osuApiV2.Users.GetUserScores(osuUserInDatabase.OsuUserId, ScoreType.Best, new() { Limit = 200, Mode = playerRuleset });
         Score[] timeSortedUserBestScores = userBestScores!.Scores.Where(m => m.EndedAt > DateTime.UtcNow.Date.AddDays(-DateTime.UtcNow.Date.Day + 1)).ToArray();
         sendMessage += language.update_info_newTopPlaysThisMonth.Fill([$"{timeSortedUserBestScores.Length}", osuUserInDatabase.OsuMode.ToGamemode()]) + "\n";
         sendMessage += language.update_info_detailedStats.Fill([$"https://ameobea.me/osutrack/user/{osuUserInDatabase!.OsuUsername}"]) + "\n\n";
@@ -99,14 +95,14 @@ public sealed class OsuUpdateCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelp
             {
                 sendMessage += language.update_info_lastTopScoresEntry.Fill([
                         $"{userBestScores.Scores.IndexOf(lastBestScores[i]) + 1}",
-                        ScoreText.Link(lastBestScores[i].Id.GetValueOrDefault(0), $"{_scoreHelper.GetFormattedNumConsideringNull(lastBestScores[i].Pp, format: "N0")}pp"),
+                        ScoreText.Link(lastBestScores[i].Id.GetValueOrDefault(0), $"{scoreHelper.GetFormattedNumConsideringNull(lastBestScores[i].Pp, format: "N0")}pp"),
                         TashkentTime.Of(lastBestScores[i].EndedAt!.Value).ToString("dd.MM.yyyy HH:mm:ss"),
                         language.daily_stats_tashkent_time
                     ]) + "\n";
             }
         }
 
-        await _cache.SetAsync(cacheKey, sendMessage, new() { Expiration = TimeSpan.FromHours(2) });
+        await cache.SetAsync(cacheKey, sendMessage, new() { Expiration = TimeSpan.FromHours(2) });
 
         await Context.Reply.SendAsync(sendMessage);
     }

@@ -15,13 +15,12 @@ public sealed class TrackCommand(BotContext database, IOsuPlayerDirectory osuPla
     public static readonly string[] Commands = ["/track"];
     public static readonly string Description = "включить или выключить отслеживание игрока";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
 
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
         await Context.Reply.WaitAsync();
 
@@ -39,10 +38,10 @@ public sealed class TrackCommand(BotContext database, IOsuPlayerDirectory osuPla
                 chatInDatabase!.TrackedPlayers = null;
             }
 
-            TrackedPlayerSubscription[] subscriptions = await _database.TrackedPlayerSubscriptions
+            TrackedPlayerSubscription[] subscriptions = await database.TrackedPlayerSubscriptions
                 .Where(subscription => subscription.ChatId == Context.Update.Chat.Id)
                 .ToArrayAsync(Context.CancellationToken);
-            _database.TrackedPlayerSubscriptions.RemoveRange(subscriptions);
+            database.TrackedPlayerSubscriptions.RemoveRange(subscriptions);
             await Context.Reply.SendAsync(language.track_cleared);
             return;
         }
@@ -68,10 +67,10 @@ public sealed class TrackCommand(BotContext database, IOsuPlayerDirectory osuPla
             trackedPlayers.Add(player.Id!.Value);
         }
 
-        TrackedPlayerSubscription[] existingSubscriptions = await _database.TrackedPlayerSubscriptions
+        TrackedPlayerSubscription[] existingSubscriptions = await database.TrackedPlayerSubscriptions
             .Where(subscription => subscription.ChatId == Context.Update.Chat.Id)
             .ToArrayAsync(Context.CancellationToken);
-        _database.TrackedPlayerSubscriptions.RemoveRange(
+        database.TrackedPlayerSubscriptions.RemoveRange(
             existingSubscriptions.Where(subscription => !trackedPlayers.Contains(subscription.PlayerId)));
 
         HashSet<int> existingPlayerIds = existingSubscriptions
@@ -80,7 +79,7 @@ public sealed class TrackCommand(BotContext database, IOsuPlayerDirectory osuPla
         DateTimeOffset now = DateTimeOffset.UtcNow;
         foreach (int playerId in trackedPlayers.Where(playerId => !existingPlayerIds.Contains(playerId)))
         {
-            _database.TrackedPlayerSubscriptions.Add(new TrackedPlayerSubscription
+            database.TrackedPlayerSubscriptions.Add(new TrackedPlayerSubscription
             {
                 ChatId = Context.Update.Chat.Id,
                 PlayerId = playerId,

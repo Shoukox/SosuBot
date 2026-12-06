@@ -32,12 +32,6 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
     public static readonly string[] Commands = ["/ll"];
     public static readonly string Description = "[osuname] [count] последние сыгранные игры";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly bool _onlyPassed = onlyPassed;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
-    private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly CachingHelper _cachingHelper = cachingHelper;
-    private readonly ILogger<OsuLastCommand> _logger = logger;
-    private readonly PlayEvaluator _playEvaluator = playEvaluator;
 
     public override async Task ExecuteAsync()
     {
@@ -45,7 +39,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
         await Context.Reply.WaitAsync();
 
-        string usage = _onlyPassed ? language.command_lastPassed_usage : language.last_usage;
+        string usage = onlyPassed ? language.command_lastPassed_usage : language.last_usage;
         OsuCommandArguments.Parsed? parsedArguments = OsuCommandArguments.Parse(Context.Update.Text!);
         if (parsedArguments is null)
         {
@@ -72,11 +66,11 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
             limit = Math.Min(limit, RichLastScores.MaxScores);
         limit = Math.Min(limit, MaxScores);
 
-        _logger.LogInformation("[/last] Get user from osu!api");
+        logger.LogInformation("[/last] Get user from osu!api");
         PlayerLookupResult lookup = await playerLookup.FindAsync(
             Context.Update.ToPlayerRequest(OsuCommandArguments.JoinUsername(parameters), parsedArguments.Playmode),
             Context.CancellationToken);
-        _logger.LogInformation("[/last] End of get user from osu!api");
+        logger.LogInformation("[/last] End of get user from osu!api");
         if (lookup.Player is not { } player)
         {
             await Context.Reply.SendAsync(lookup.ErrorText(language, usage));
@@ -86,12 +80,12 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         string osuUsernameForLastScores = player.Username!;
         string ruleset = lookup.Mode.ToRuleset();
 
-        _logger.LogInformation("[/last] Get user scores from osu!api");
-        GetUserScoresResponse? lastScoresResponse = await _osuApiV2.Users.GetUserScores(player.Id!.Value,
+        logger.LogInformation("[/last] Get user scores from osu!api");
+        GetUserScoresResponse? lastScoresResponse = await osuApiV2.Users.GetUserScores(player.Id!.Value,
             ScoreType.Recent,
             new GetUserScoreQueryParameters
-            { IncludeFails = Convert.ToInt32(!_onlyPassed), Limit = limit, Mode = ruleset });
-        _logger.LogInformation("[/last] End of get user scores from osu!api");
+            { IncludeFails = Convert.ToInt32(!onlyPassed), Limit = limit, Mode = ruleset });
+        logger.LogInformation("[/last] End of get user scores from osu!api");
         if (lastScoresResponse!.Scores.Length == 0)
         {
             await Context.Reply.SendAsync(LocalizationMessageHelper.ErrorNoPreviousScores(language, lookup.Mode.ToGamemode()));
@@ -100,7 +94,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
         Score[] lastScores = lastScoresResponse.Scores;
         BeatmapExtended[] beatmaps = lastScores
-            .Select(async score => await _cachingHelper.GetOrCacheBeatmap(score.Beatmap!.Id!.Value, _osuApiV2))
+            .Select(async score => await cachingHelper.GetOrCacheBeatmap(score.Beatmap!.Id!.Value, osuApiV2))
             .Select(t => t.Result).ToArray()!;
 
         if (await SendPictureAsync(language, player, lookup.Mode, lastScores, beatmaps))
@@ -114,7 +108,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         var beatmapsetIdOfFirstScore = beatmaps[0].BeatmapsetId!.Value;
         for (var i = 0; i <= lastScores.Length - 1; i++)
         {
-            Score? score = await _cachingHelper.GetOrCacheScore(lastScores[i].Id!.Value, _osuApiV2);
+            Score? score = await cachingHelper.GetOrCacheScore(lastScores[i].Id!.Value, osuApiV2);
             BeatmapExtended beatmap = beatmaps[i];
 
             var hitobjectsSum = beatmap.CountCircles + beatmap.CountSliders + beatmap.CountSpinners;
@@ -125,10 +119,10 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
             var passed = score.Passed!.Value;
 
-            _logger.LogInformation("[/last] Calculating pp");
-            PlayEvaluation evaluation = await _playEvaluator.EvaluateAsync(Play.FromScore(score, playmode), beatmap,
+            logger.LogInformation("[/last] Calculating pp");
+            PlayEvaluation evaluation = await playEvaluator.EvaluateAsync(Play.FromScore(score, playmode), beatmap,
                 Context.CancellationToken);
-            _logger.LogInformation("[/last] End of calculating pp");
+            logger.LogInformation("[/last] End of calculating pp");
             bool beatmapContainsTooManyHitObjects = evaluation.Outcome == PlayEvaluationOutcome.BeatmapTooLong;
 
             string scoreRank = ScoreText.Grade(score);
@@ -148,8 +142,8 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
             double? difficultyRating = evaluation.StarRating;
             if (difficultyRating == null)
             {
-                OsuStarRatings.Rating rating = await OsuStarRatings.GetAsync(_osuApiV2, beatmap.Id!.Value, playmode, mods,
-                    _logger, Context.CancellationToken);
+                OsuStarRatings.Rating rating = await OsuStarRatings.GetAsync(osuApiV2, beatmap.Id!.Value, playmode, mods,
+                    logger, Context.CancellationToken);
                 difficultyRating = rating.Stars;
                 beatmapMaxCombo ??= rating.MaxCombo;
             }
@@ -184,12 +178,12 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
                 ScoreFormat.AccuracyOfFraction(score.Accuracy),
                 "+" + ModsText.Of(mods),
                 score.MaxCombo,
-                _scoreHelper.GetFormattedNumConsideringNull(beatmapMaxCombo, format: "F0"),
+                scoreHelper.GetFormattedNumConsideringNull(beatmapMaxCombo, format: "F0"),
                 scorePpText,
                 scoreIfFcPpText,
                 $"{OsuConstants.BaseScoreUrl}{score.Id!.Value}",
                 scoreEndedMinutesAgoText,
-                _scoreHelper.GetFormattedNumConsideringNull(completion, format: "N1"),
+                scoreHelper.GetFormattedNumConsideringNull(completion, format: "N1"),
                 beatmapContainsTooManyHitObjects);
             entries.Add(entry);
 
@@ -249,7 +243,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         if (sendCover)
         {
             // Get beatmapset cover from cache
-            InputFile cover = await _cachingHelper.GetOrCacheBeatmapsetCover(beatmapsetIdOfFirstScore);
+            InputFile cover = await cachingHelper.GetOrCacheBeatmapsetCover(beatmapsetIdOfFirstScore);
 
             try
             {
@@ -292,7 +286,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         }
         catch (ApiRequestException exception) when (!exception.IsMessageNotModified())
         {
-            _logger.LogDebug(exception, "[/lw] Could not edit the wait message into a rich message");
+            logger.LogDebug(exception, "[/lw] Could not edit the wait message into a rich message");
         }
 
         try
@@ -304,7 +298,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
         }
         catch (ApiRequestException exception)
         {
-            _logger.LogWarning(exception, "[/lw] Failed to send the rich message; falling back to text");
+            logger.LogWarning(exception, "[/lw] Failed to send the rich message; falling back to text");
             await Context.Reply.SendAsync(fallbackText);
         }
     }

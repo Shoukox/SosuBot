@@ -14,7 +14,6 @@ public sealed class RenderSettingsCommand(BotContext database) : CommandBase<Mes
     public static readonly string[] Commands = ["/settings"];
     public static readonly string Description = "настройки рендера";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -25,7 +24,7 @@ public sealed class RenderSettingsCommand(BotContext database) : CommandBase<Mes
             return;
         }
 
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null)
         {
             await Context.Reply.SendAsync(language.error_userNotSetHimself);

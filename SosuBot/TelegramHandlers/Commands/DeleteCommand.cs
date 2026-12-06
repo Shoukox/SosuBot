@@ -11,15 +11,13 @@ namespace SosuBot.TelegramHandlers.Commands;
 
 public sealed class DeleteCommand(BotContext database) : CommandBase<Message>
 {
-    private readonly BotContext _database = database;
-
     public static readonly string[] Commands = ["/del"];
     public static readonly string Description = "удалить сообщение";
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null || !osuUserInDatabase.IsAdmin)
         {
             await Context.Reply.SendAsync(language.admin_accessDenied);

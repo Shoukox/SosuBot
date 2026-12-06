@@ -36,8 +36,6 @@ public sealed class OsuUserWidgetCommand(
     public new static readonly string Description = "[user] профиль игрока в виде виджета";
 
     private readonly BotConfiguration _botConfig = botConfig.Value;
-    private readonly OsuProfileImageService _profileImages = profileImages;
-    private readonly ILogger<OsuUserWidgetCommand> _logger = logger;
 
     public override async Task ExecuteAsync()
     {
@@ -58,8 +56,8 @@ public sealed class OsuUserWidgetCommand(
         UserProfileDifferenceTexts differences =
             await UserHelper.CompareWithLastViewAsync(_database, user, lookup.Playmode);
 
-        Task<byte[]?> avatarTask = _profileImages.DownloadAvatarAsync(user, Context.CancellationToken);
-        Task<byte[]?> bannerTask = _profileImages.DownloadBannerAsync(user, Context.CancellationToken);
+        Task<byte[]?> avatarTask = profileImages.DownloadAvatarAsync(user, Context.CancellationToken);
+        Task<byte[]?> bannerTask = profileImages.DownloadBannerAsync(user, Context.CancellationToken);
         UserStatistics?[] statisticsByMode = await Task.WhenAll(UserProfileWidget.Modes.Select(mode =>
             mode == lookup.Playmode
                 ? Task.FromResult(user.Statistics)
@@ -87,7 +85,7 @@ public sealed class OsuUserWidgetCommand(
         catch (ApiRequestException exception)
         {
             // An outdated self-hosted Bot API server or a widget limit violation lands here.
-            _logger.LogWarning(exception, "Failed to send the /userw widget");
+            logger.LogWarning(exception, "Failed to send the /userw widget");
             await Context.Reply.SendAsync(language.userWidget_failed);
             return;
         }
@@ -107,7 +105,7 @@ public sealed class OsuUserWidgetCommand(
         catch (HttpRequestException exception)
         {
             // One missing mode only disables its tab.
-            _logger.LogWarning(exception, "Failed to fetch {Mode} statistics for osu! user {UserId}", mode, userId);
+            logger.LogWarning(exception, "Failed to fetch {Mode} statistics for osu! user {UserId}", mode, userId);
             return null;
         }
     }

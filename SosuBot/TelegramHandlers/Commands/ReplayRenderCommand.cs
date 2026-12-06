@@ -15,14 +15,10 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
     public static readonly string[] Commands = ["/render"];
     public static readonly string Description = "отрендерить osu! реплей";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.RenderCommand;
-    private readonly ReplayRenderPreparationService _preparationService = preparationService;
-    private readonly ReplayRenderWorkflowService _workflowService = workflowService;
-    private readonly ReplayRenderPresentationService _presentationService = presentationService;
     private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
-    private readonly BotContext _database = database;
 
     public override async Task<int> GetRateLimitCostAsync() =>
-        await _database.OsuUsers.FindAsync(Context.Update.From!.Id) is { } osuUser
+        await database.OsuUsers.FindAsync(Context.Update.From!.Id) is { } osuUser
             ? RenderLimits.Cost(osuUser.RenderSettings)
             : 1;
 
@@ -30,7 +26,7 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
     {
         ILocalization language = Context.GetLocalization();
 
-        OsuUser? osuUser = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUser = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUser is null)
         {
             await Context.Reply.SendAsync(language.error_userNotSetHimself);
@@ -38,14 +34,14 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
         }
 
         await Context.Reply.WaitAsync();
-        ReplayRenderPreparationResult preparation = await _preparationService.PrepareMessageAsync(
+        ReplayRenderPreparationResult preparation = await preparationService.PrepareMessageAsync(
             Context.BotClient,
             Context.Update,
             osuUser.RenderSettings,
             Context.CancellationToken);
         if (preparation.Request is not { } preparedReplay)
         {
-            await _presentationService.EditPreparationFailureAsync(
+            await presentationService.EditPreparationFailureAsync(
                 Context.BotClient,
                 Context.Reply.Message!,
                 language,
@@ -58,7 +54,7 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
             RenderSettings renderSettings = ReplayRenderPreparationService.CreateRenderSettings(
                 osuUser.RenderSettings,
                 preparedReplay);
-            ReplayRenderWorkflowResult render = await _workflowService.QueueAndWaitAsync(
+            ReplayRenderWorkflowResult render = await workflowService.QueueAndWaitAsync(
                 Context.BotClient,
                 Context.Reply.Message!,
                 language,
@@ -71,7 +67,7 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
             if (!render.Succeeded)
                 return;
 
-            await _presentationService.SendVideoAsync(
+            await presentationService.SendVideoAsync(
                 Context.BotClient,
                 render.StatusMessage,
                 render.Job!,

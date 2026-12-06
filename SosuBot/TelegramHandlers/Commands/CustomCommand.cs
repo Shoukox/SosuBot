@@ -139,20 +139,13 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         </tg-button-row>
         """;
 
-    private readonly AiChatResponder _aiChatResponder = aiChatResponder;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
     private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly BeatmapsService _beatmapsService = beatmapsService;
-    private readonly BotContext _database = database;
-    private readonly ILogger<CustomCommand> _logger = logger;
-    private readonly IPerformanceCalculator _performanceCalculator = performanceCalculator;
-    private readonly ChatModerationService _chatModerationService = chatModerationService;
 
     public override async Task ExecuteAsync()
     {
         // An admin command: like /msg it stays silent for everyone without access, so it does not reveal itself.
         long senderId = Context.Update.From!.Id;
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(senderId);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(senderId);
         bool senderIsAdmin = osuUserInDatabase?.IsAdmin == true;
         bool senderIsCreator = ChatModerationService.IsCreator(senderId);
         if (!senderIsAdmin && !senderIsCreator)
@@ -176,7 +169,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             if (!senderIsCreator)
                 return;
 
-            await _chatModerationService.ExecuteAsync(
+            await chatModerationService.ExecuteAsync(
                 Context.BotClient,
                 Context.Update,
                 parameters,
@@ -214,13 +207,13 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         {
             string path = @"C:\Users\shach\Desktop\ClientRenderer\ClientRenderer\bin\Debug\net10.0\danser\videos\1864ab68a3efbc2bbd5d6cccd631add2.mp4";
             var fileInfo = new FileInfo(path);
-            _logger.LogInformation($"Uploading a {fileInfo.Length / 1024 / 1024}mb video file...");
+            logger.LogInformation($"Uploading a {fileInfo.Length / 1024 / 1024}mb video file...");
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read);
             await Context.BotClient.SendVideo(Context.Update.Chat.Id, new InputFileStream(fs));
         }
         else if (parameters[0] == "getuser")
         {
-            OsuUser? osuUserInReply = await _database.OsuUsers.FindAsync(Context.Update.ReplyToMessage!.From!.Id);
+            OsuUser? osuUserInReply = await database.OsuUsers.FindAsync(Context.Update.ReplyToMessage!.From!.Id);
 
             var result = JsonConvert.SerializeObject(osuUserInReply,
                 Formatting.Indented,
@@ -236,7 +229,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         {
             // Everything after "ai", line breaks included; a bare "/c ai" in reply to a message asks about it.
             string prompt = Services.Ai.AiChatMemory.ExtractAiCommandPrompt(AiChatMemory.TextWithLinks(Context.Update)!) ?? "";
-            await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, _database,
+            await aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, database,
                 Context.CancellationToken);
         }
         else if (parameters[0] == "slavik")
@@ -247,10 +240,10 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             var countPlayersFromRanking = 100;
             var countBestScoresPerPlayer = 200;
 
-            List<UserStatistics>? uzOsuStdUsers = await OsuRankings.GetCountryPlayersAsync(_osuApiV2, Playmode.Osu, count: countPlayersFromRanking);
+            List<UserStatistics>? uzOsuStdUsers = await OsuRankings.GetCountryPlayersAsync(osuApiV2, Playmode.Osu, count: countPlayersFromRanking);
 
             Task<GetUserScoresResponse?>[] getBestScoresTask = uzOsuStdUsers!.Select(m =>
-                _osuApiV2.Users.GetUserScores(m.User!.Id.Value, ScoreType.Best,
+                osuApiV2.Users.GetUserScores(m.User!.Id.Value, ScoreType.Best,
                     new GetUserScoreQueryParameters
                     { Limit = countBestScoresPerPlayer, Mode = Ruleset.Osu })).ToArray();
             await Task.WhenAll(getBestScoresTask);
@@ -277,14 +270,14 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
 
             // Fills today's statistics from the players' recent scores, by the same rules as the observer.
             DateTime today = TashkentTime.Today;
-            DailyStatistics dailyStats = await DailyScores.OfDayAsync(_database, today, Context.CancellationToken);
+            DailyStatistics dailyStats = await DailyScores.OfDayAsync(database, today, Context.CancellationToken);
             var lines = new List<string>();
             foreach (Playmode mode in Enum.GetValues<Playmode>())
             {
-                DailyScoresAdded added = await DailyScores.AddAsync(_database, dailyStats,
+                DailyScoresAdded added = await DailyScores.AddAsync(database, dailyStats,
                     await RecentCountryScoresAsync(mode, today), Context.CancellationToken);
                 // Saved per mode: the next mode looks up the players added by this one.
-                await _database.SaveChangesAsync(Context.CancellationToken);
+                await database.SaveChangesAsync(Context.CancellationToken);
                 lines.Add($"{mode.ToGamemode()} newUsers: {added.Players} | newScores:{added.Scores} | newBeatmaps:{added.Beatmaps}");
             }
 
@@ -294,7 +287,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         {
             ILocalization language = new Russian();
             await Context.Reply.WaitAsync();
-            DailyStatistics dailyStatistics = _database.DailyStatistics.OrderBy(m => m.Id).Last();
+            DailyStatistics dailyStatistics = database.DailyStatistics.OrderBy(m => m.Id).Last();
             var passedStdScores = dailyStatistics.Scores.Where(m => m.ScoreJson.ModeInt == (int)Playmode.Osu).ToList();
             var removed = dailyStatistics.Scores.RemoveAll(m =>
             {
@@ -304,7 +297,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
              * 23.10.2025 02:00 UTC => alles bis 23.10.2025 07:00 UZ
              */
             DateTime tashkentToday = TashkentTime.Now.Date;
-            _logger.LogInformation(tashkentToday.ToString("g"));
+            logger.LogInformation(tashkentToday.ToString("g"));
             removed += dailyStatistics.Scores.RemoveAll(m =>
                 TashkentTime.Of(m.ScoreJson.EndedAt!.Value) < tashkentToday);
             await Context.Reply.SendAsync($"Scores removed: {removed}");
@@ -317,9 +310,9 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             int count = 1000;
             Parallel.For(0, count, m =>
             {
-                using Stream beatmapFile = _beatmapsService
+                using Stream beatmapFile = beatmapsService
                     .DownloadOrCacheBeatmapAsync(beatmapId, Context.CancellationToken).GetAwaiter().GetResult();
-                _performanceCalculator.CalculatePpAsync(
+                performanceCalculator.CalculatePpAsync(
                     beatmapId,
                     beatmapFile,
                     accuracy: 0.9889,
@@ -335,7 +328,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         else if (parameters[0] == "fix28112025_distinctscores")
         {
             // this id is raisy
-            DailyStatistics lastDbDailyStats = _database.DailyStatistics.OrderBy(m => m.Id).Last();
+            DailyStatistics lastDbDailyStats = database.DailyStatistics.OrderBy(m => m.Id).Last();
             int oldCount = lastDbDailyStats.Scores.Count;
             lastDbDailyStats.Scores = lastDbDailyStats.Scores.DistinctBy(m => m.ScoreId).ToList();
             await Context.Reply.SendAsync($"Scores old count: {oldCount}\nScores new count: {lastDbDailyStats.Scores.Count}");
@@ -364,7 +357,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                 var catchPp = osuUsersReader.GetDouble(osuUsersReader.GetOrdinal("CatchPPValue"));
                 var maniaPp = osuUsersReader.GetDouble(osuUsersReader.GetOrdinal("ManiaPPValue"));
 
-                if (_database.OsuUsers.FirstOrDefault(m => m.TelegramId == telegramId) is { } osuUser)
+                if (database.OsuUsers.FirstOrDefault(m => m.TelegramId == telegramId) is { } osuUser)
                 {
                     osuUser.OsuUserId = osuUserId;
                     osuUser.OsuUsername = osuUsername;
@@ -387,11 +380,11 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                         CatchPPValue = catchPp,
                         ManiaPPValue = maniaPp
                     };
-                    _database.OsuUsers.Add(osuUser);
+                    database.OsuUsers.Add(osuUser);
                     addedOsuUsers += 1;
                 }
 
-                await _database.SaveChangesAsync();
+                await database.SaveChangesAsync();
             }
 
             await using SqliteCommand telegramChatsCommand = sqlite.CreateCommand();
@@ -420,7 +413,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                 if (lastBeatmapId is DBNull || lastBeatmapId.ToString()!.Length == 2) parsedLastBeatmapId = null;
                 else parsedLastBeatmapId = lastBeatmapId is DBNull ? null : Convert.ToInt32(lastBeatmapId);
 
-                if (_database.TelegramChats.FirstOrDefault(m => m.ChatId == chatId) is { } tgChat)
+                if (database.TelegramChats.FirstOrDefault(m => m.ChatId == chatId) is { } tgChat)
                 {
                     tgChat.ChatMembers = parsedChatMembers;
                     tgChat.ExcludeFromChatstats = parsedExcl;
@@ -435,11 +428,11 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                         ExcludeFromChatstats = parsedExcl,
                         LastBeatmapId = parsedLastBeatmapId
                     };
-                    _database.TelegramChats.Add(tgChat);
+                    database.TelegramChats.Add(tgChat);
                     addedTelegramChats += 1;
                 }
 
-                await _database.SaveChangesAsync();
+                await database.SaveChangesAsync();
             }
 
             await Context.Reply.SendAsync($"Added osuUsers: {addedOsuUsers}\nAdded telegramChats: {addedTelegramChats}");
@@ -449,13 +442,13 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             ILocalization language = new Russian();
             await Context.Reply.WaitAsync();
 
-            var scores = _database.ScoreEntity.ToList();
+            var scores = database.ScoreEntity.ToList();
             foreach (ScoreEntity? score in scores)
             {
                 score.ScoreId = score.ScoreJson.Id!.Value;
             }
 
-            var users = _database.UserEntity.ToList();
+            var users = database.UserEntity.ToList();
             foreach (UserEntity? user in users)
             {
                 user.UserId = user.UserJson.Id!.Value;
@@ -468,8 +461,8 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             long goal = -1001384452437;
             long from = -1002693455476;
 
-            TelegramChat? chatGoal = _database.TelegramChats.Find(goal);
-            TelegramChat? chatFrom = _database.TelegramChats.Find(from);
+            TelegramChat? chatGoal = database.TelegramChats.Find(goal);
+            TelegramChat? chatFrom = database.TelegramChats.Find(from);
 
             chatGoal!.ChatMembers = chatFrom!.ChatMembers;
             chatGoal.ExcludeFromChatstats = chatFrom.ExcludeFromChatstats;
@@ -479,7 +472,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             ILocalization language = new Russian();
             await Context.Reply.WaitAsync();
 
-            var chats = _database.TelegramChats.Where(m => m.ChatMembers != null && m.ChatId < 0).ToList();
+            var chats = database.TelegramChats.Where(m => m.ChatMembers != null && m.ChatId < 0).ToList();
             var chatsToDelete = new List<TelegramChat>();
             foreach (TelegramChat? chat in chats)
             {
@@ -499,44 +492,44 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Error");
+                        logger.LogError(ex, "Error");
                     }
                     await Task.Delay(500);
                 }
 
                 chat.ChatMembers.RemoveAll(m => usersToDelete.Contains(m));
             }
-            _database.TelegramChats.RemoveRange(chatsToDelete);
+            database.TelegramChats.RemoveRange(chatsToDelete);
 
-            await _database.SaveChangesAsync();
+            await database.SaveChangesAsync();
             await Context.Reply.SendAsync($"Done");
         }
         else if (parameters[0] == "fix_user_entities10012026")
         {
-            var usersDatabase = new UserStatisticsCacheDatabase(_osuApiV2);
-            foreach (UserEntity userEntity in _database.UserEntity)
+            var usersDatabase = new UserStatisticsCacheDatabase(osuApiV2);
+            foreach (UserEntity userEntity in database.UserEntity)
             {
                 UserStatistics? ue = (await usersDatabase.GetUserStatistics(userEntity.UserId));
                 if (ue is null)
                 {
-                    _database.UserEntity.Remove(userEntity);
+                    database.UserEntity.Remove(userEntity);
                 }
                 else
                 {
                     userEntity.UserJson = (await usersDatabase.GetUserStatistics(userEntity.UserId))!.User!;
                 }
             }
-            await _database.SaveChangesAsync();
+            await database.SaveChangesAsync();
         }
         else if (parameters[0] == "fix_lang0103")
         {
             ILocalization language = new Russian();
             await Context.Reply.WaitAsync();
-            foreach (TelegramChat chat in _database.TelegramChats)
+            foreach (TelegramChat chat in database.TelegramChats)
             {
                 chat.LanguageCode = Localization.Language.Russian;
             }
-            await _database.SaveChangesAsync();
+            await database.SaveChangesAsync();
             await Context.Reply.SendAsync($"Done");
         }
         else if (parameters[0] == "remove_left_chatmembers")
@@ -544,7 +537,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
             ILocalization language = new Russian();
             await Context.Reply.WaitAsync();
 
-            foreach (TelegramChat chat in _database.TelegramChats)
+            foreach (TelegramChat chat in database.TelegramChats)
             {
                 if (chat.ChatMembers is null) continue;
                 foreach(long member in chat.ChatMembers)
@@ -558,17 +551,17 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                     }
                     catch (ApiRequestException ex) when (ex.Message.Contains("chat not found") || ex.Message.Contains("PARTICIPANT_ID_INVALID"))
                     {
-                        _database.TelegramChats.Remove(chat);
+                        database.TelegramChats.Remove(chat);
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Error");
+                        logger.LogError(ex, "Error");
                     }
                     await Task.Delay(500);
                 }
             }
 
-            await _database.SaveChangesAsync();
+            await database.SaveChangesAsync();
             await Context.Reply.SendAsync($"Done");
         }
     }
@@ -584,7 +577,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
         }
         catch (ApiRequestException exception)
         {
-            _logger.LogWarning(exception, "[/c rich] Telegram refused the rich message");
+            logger.LogWarning(exception, "[/c rich] Telegram refused the rich message");
             await Context.Reply.SendAsync(Context.GetLocalization().custom_richFailed.Fill([exception.Message.EncodeHtml()!]));
         }
     }
@@ -593,7 +586,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
     private async Task<List<(Score Score, OsuApi.BanchoV2.Users.Models.User Player)>> RecentCountryScoresAsync(Playmode mode, DateTime day)
     {
         List<UserStatistics> players =
-            await OsuRankings.GetCountryPlayersAsync(_osuApiV2, mode, token: Context.CancellationToken) ?? [];
+            await OsuRankings.GetCountryPlayersAsync(osuApiV2, mode, token: Context.CancellationToken) ?? [];
         var scores = new List<(Score Score, OsuApi.BanchoV2.Users.Models.User Player)>();
         for (var i = 0; i < players.Count; i++)
         {
@@ -601,7 +594,7 @@ public sealed class CustomCommand(AiChatResponder aiChatResponder, BanchoApiV2 o
                 await Task.Delay(10_000, Context.CancellationToken);
 
             OsuApi.BanchoV2.Users.Models.User player = players[i].User!;
-            GetUserScoresResponse? recent = await _osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Recent,
+            GetUserScoresResponse? recent = await osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Recent,
                 new GetUserScoreQueryParameters { Limit = 200, Mode = mode.ToRuleset(), IncludeFails = 0 });
             foreach (Score score in recent?.Scores ?? [])
             {

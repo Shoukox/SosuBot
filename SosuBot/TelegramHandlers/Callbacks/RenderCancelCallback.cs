@@ -11,7 +11,6 @@ namespace SosuBot.TelegramHandlers.Callbacks;
 public class RenderCancelCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "render-cancel";
-    private readonly ReplayRenderService _replayRenderService = replayRenderService;
     private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
@@ -22,7 +21,7 @@ public class RenderCancelCallback(ReplayRenderService replayRenderService, BotCo
         var jobId = int.Parse(parameters[1]);
         var callbackUserId = Context.Update.From!.Id;
 
-        ReplayRenderService.RenderJob? renderJob = await _replayRenderService.GetRenderJobInfo(jobId);
+        ReplayRenderService.RenderJob? renderJob = await replayRenderService.GetRenderJobInfo(jobId);
         if (renderJob == null)
         {
             await Context.Reply.AnswerAsync(language.callback_renderRequestNotFound, showAlert: true);
@@ -38,7 +37,7 @@ public class RenderCancelCallback(ReplayRenderService replayRenderService, BotCo
 
         try
         {
-            var cancelled = await _replayRenderService.CancelRender(jobId);
+            var cancelled = await replayRenderService.CancelRender(jobId);
             if (!cancelled)
             {
                 await Context.Reply.AnswerAsync(language.error_baseMessage, showAlert: true);

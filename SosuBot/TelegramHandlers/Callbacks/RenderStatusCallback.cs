@@ -11,7 +11,6 @@ namespace SosuBot.TelegramHandlers.Callbacks;
 public class RenderStatusCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "render-status";
-    private readonly ReplayRenderService _replayRenderService = replayRenderService;
     private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
@@ -23,7 +22,7 @@ public class RenderStatusCallback(ReplayRenderService replayRenderService, BotCo
 
         var chatId = Context.Update.Message!.Chat.Id;
 
-        ReplayRenderService.RenderJob? renderJob = await _replayRenderService.GetRenderJobInfo(jobId);
+        ReplayRenderService.RenderJob? renderJob = await replayRenderService.GetRenderJobInfo(jobId);
         if (renderJob == null)
         {
             await Context.Reply.AnswerAsync(language.callback_renderRequestNotFound, showAlert: true);

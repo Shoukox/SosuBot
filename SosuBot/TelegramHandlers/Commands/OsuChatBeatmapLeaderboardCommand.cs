@@ -23,12 +23,10 @@ public sealed class OsuChatBeatmapLeaderboardCommand(BanchoApiV2 osuApiV2, Score
     public static readonly string Description = "таблица лидеров чата на карте";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
     private const string BeatmapLeaderboardApiRateLimitKey = "command:beatmap-leaderboard:osu-api";
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
     private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly CachingHelper _cachingHelper = cachingHelper;
+
     private readonly TokenBucketRateLimiter _beatmapLeaderboardApiRateLimiter =
         rateLimiterFactory.Get(RateLimiterFactory.RateLimitPolicy.BeatmapLeaderboard);
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -40,7 +38,7 @@ public sealed class OsuChatBeatmapLeaderboardCommand(BanchoApiV2 osuApiV2, Score
         //     await Context.Reply.SendAsync(language.beatmapLeaderboard_adminOnly);
         //     return;
         // }
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
         await Context.Reply.WaitAsync();
 
         if (chatInDatabase is null)
@@ -69,14 +67,14 @@ public sealed class OsuChatBeatmapLeaderboardCommand(BanchoApiV2 osuApiV2, Score
         if (beatmapset is null && beatmap.BeatmapsetId is { } beatmapsetIdForTitle)
         {
             await WaitForBeatmapLeaderboardApiRequestAsync();
-            beatmapset = await _cachingHelper.GetOrCacheBeatmapset(beatmapsetIdForTitle, _osuApiV2);
+            beatmapset = await cachingHelper.GetOrCacheBeatmapset(beatmapsetIdForTitle, osuApiV2);
         }
 
         var foundChatMembers = new List<OsuUser>();
         chatInDatabase.ExcludeFromChatstats = chatInDatabase.ExcludeFromChatstats ?? new List<long>();
         foreach (var memberId in chatInDatabase.ChatMembers!)
         {
-            OsuUser? foundMember = await _database.OsuUsers.FindAsync(memberId);
+            OsuUser? foundMember = await database.OsuUsers.FindAsync(memberId);
             if (foundMember != null && !chatInDatabase.ExcludeFromChatstats.Contains(foundMember.OsuUserId))
                 foundChatMembers.Add(foundMember);
         }
@@ -94,7 +92,7 @@ public sealed class OsuChatBeatmapLeaderboardCommand(BanchoApiV2 osuApiV2, Score
         foreach (OsuUser osuUser in foundChatMembers)
         {
             await WaitForBeatmapLeaderboardApiRequestAsync();
-            GetUserBeatmapScoreResponse? scores = await _osuApiV2.Beatmaps.GetUserBeatmapScore(beatmapId, osuUser.OsuUserId, new() { Mode = ruleset });
+            GetUserBeatmapScoreResponse? scores = await osuApiV2.Beatmaps.GetUserBeatmapScore(beatmapId, osuUser.OsuUserId, new() { Mode = ruleset });
             if (scores?.BeatmapUserScore?.Score is { } score)
             {
                 foundScores.Add(score);

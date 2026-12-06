@@ -27,16 +27,14 @@ public class OsuLastBestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
 
     /// <summary>The most scores one message shows.</summary>
     private const int MaxScores = 10;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
+
     private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly CachingHelper _cachingHelper = cachingHelper;
     private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
         await Context.Reply.WaitAsync();
 
@@ -73,7 +71,7 @@ public class OsuLastBestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
 
         string ruleset = lookup.Mode.ToRuleset();
 
-        GetUserScoresResponse? userBestScores = await _osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Best, new() { Limit = 200, Mode = ruleset });
+        GetUserScoresResponse? userBestScores = await osuApiV2.Users.GetUserScores(player.Id!.Value, ScoreType.Best, new() { Limit = 200, Mode = ruleset });
         Score[] timeSortedUserBestScores = userBestScores!.Scores.Where(m => m.EndedAt > DateTime.UtcNow.Date.AddDays(-DateTime.UtcNow.Date.Day + 1)).ToArray();
         Score[] lastBestScores = userBestScores!.Scores.OrderByDescending(m => m.EndedAt).Take(limit).ToArray();
 
@@ -86,7 +84,7 @@ public class OsuLastBestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         (Score Score, int Place)[] scores)
     {
         BeatmapExtended[] beatmaps = scores
-            .Select(async entry => await _cachingHelper.GetOrCacheBeatmap(entry.Score.Beatmap!.Id!.Value, _osuApiV2))
+            .Select(async entry => await cachingHelper.GetOrCacheBeatmap(entry.Score.Beatmap!.Id!.Value, osuApiV2))
             .Select(t => t.Result).ToArray()!;
 
         var textToSend =

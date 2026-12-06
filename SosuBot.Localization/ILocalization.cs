@@ -170,6 +170,9 @@ public interface ILocalization
 
     public string group_onlyForGroups { get; }
     public string group_onlyForAdmins { get; }
+
+    /// <summary>The popup when someone who is not an admin presses the language or reply style buttons in a group.</summary>
+    public string group_settingsOnlyForAdmins { get; }
     public string topicBot_usage { get; }
     public string topicBot_topicRequired { get; }
     public string topicBot_invalidTopicId { get; }

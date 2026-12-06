@@ -19,18 +19,12 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
 
     public static readonly string[] Commands = ["/postvideo"];
     public static readonly string Description = "подготовить видео для публикации по score";
-    private readonly ReplayRenderPreparationService _preparationService = preparationService;
-    private readonly ReplayRenderWorkflowService _workflowService = workflowService;
-    private readonly ReplayRenderPresentationService _presentationService = presentationService;
-    private readonly PostVideoArtifactService _artifactService = artifactService;
-    private readonly BotContext _database = database;
-    private readonly ILogger<PostVideoCommand> _logger = logger;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
 
-        OsuUser? osuUser = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUser = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUser is not { IsAdmin: true })
             return;
 
@@ -44,14 +38,14 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
         }
 
         await Context.Reply.WaitAsync();
-        ReplayRenderPreparationResult preparation = await _preparationService.PrepareScoreAsync(
+        ReplayRenderPreparationResult preparation = await preparationService.PrepareScoreAsync(
             scoreId,
             scoreLink,
             osuUser.RenderSettings,
             Context.CancellationToken);
         if (preparation.Request is not { } preparedReplay)
         {
-            await _presentationService.EditPreparationFailureAsync(
+            await presentationService.EditPreparationFailureAsync(
                 Context.BotClient,
                 Context.Reply.Message!,
                 language,
@@ -70,7 +64,7 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
                 ShowPP = true,
                 HitErrorMeter = true
             };
-            ReplayRenderWorkflowResult render = await _workflowService.QueueAndWaitAsync(
+            ReplayRenderWorkflowResult render = await workflowService.QueueAndWaitAsync(
                 Context.BotClient,
                 Context.Reply.Message!,
                 language,
@@ -90,7 +84,7 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
                 scoreId.ToString(CultureInfo.InvariantCulture));
             Directory.CreateDirectory(outputDirectory);
 
-            string? sourceVideoPath = _presentationService.ResolveVideoPath(job);
+            string? sourceVideoPath = presentationService.ResolveVideoPath(job);
             string outputVideoPath = Path.Combine(outputDirectory, "video.mp4");
             if (sourceVideoPath is not null)
             {
@@ -100,7 +94,7 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
             PostVideoArtifacts? artifacts = null;
             try
             {
-                artifacts = await _artifactService.GenerateAsync(
+                artifacts = await artifactService.GenerateAsync(
                     scoreId,
                     preparedReplay.Score!,
                     outputDirectory,
@@ -113,13 +107,13 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
             }
             catch (Exception exception)
             {
-                _logger.LogWarning(
+                logger.LogWarning(
                     exception,
                     "Could not generate postvideo artifacts for score {ScoreId}",
                     scoreId);
             }
 
-            await _presentationService.SendVideoAsync(
+            await presentationService.SendVideoAsync(
                 Context.BotClient,
                 render.StatusMessage,
                 job,
@@ -180,7 +174,7 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
         }
         catch (Exception exception)
         {
-                _logger.LogWarning(
+                logger.LogWarning(
                 exception,
                 "Could not send postvideo artifacts from {Directory}",
                 artifacts.DirectoryPath);

@@ -297,6 +297,8 @@ public sealed class Deutsch : ILocalization
 
     public string group_onlyForGroups => "Nur für Gruppen.";
     public string group_onlyForAdmins => "Nur für Admins.";
+    public string group_settingsOnlyForAdmins =>
+        "Du bist kein Admin dieser Gruppe, daher ändern deine Anfragen die Sprache und den Antwortmodus des Bots in dieser Gruppe nicht.";
     public string topicBot_usage =>
         "Verwendung: <code>/topicbot deny [topic_id]</code>, <code>/topicbot allow [topic_id]</code> oder <code>/topicbot list</code>.\n" +
         "Ohne ID gilt der Befehl für das aktuelle Thema.";

@@ -304,6 +304,8 @@ public sealed class English : ILocalization
 
     public string group_onlyForGroups => "Only for groups.";
     public string group_onlyForAdmins => "Only for admins.";
+    public string group_settingsOnlyForAdmins =>
+        "You are not an admin of this group, so your requests won't change the bot's language or reply style in this group.";
     public string topicBot_usage =>
         "Usage: <code>/topicbot deny [topic_id]</code>, <code>/topicbot allow [topic_id]</code>, or <code>/topicbot list</code>.\n" +
         "Without an ID, the command applies to the current topic.";

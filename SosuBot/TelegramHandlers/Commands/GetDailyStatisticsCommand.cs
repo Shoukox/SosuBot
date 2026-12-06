@@ -22,11 +22,6 @@ public class GetDailyStatisticsCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHe
     public static readonly string Description = "показать дневную статистику";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
-    private readonly ILogger<GetDailyStatisticsCommand> _logger = logger;
-    private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly BotContext _database = database;
-
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
@@ -77,13 +72,13 @@ public class GetDailyStatisticsCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHe
         }
 
         List<DailyStatistics> dailyStats = rangeStart is { } start && rangeEnd is { } end
-            ? _database.DailyStatistics
+            ? database.DailyStatistics
                 .Where(statistics => statistics.DayOfStatistic >= start &&
                                      statistics.DayOfStatistic < end.AddDays(1))
                 .OrderBy(statistics => statistics.DayOfStatistic)
                 .ThenBy(statistics => statistics.Id)
                 .ToList()
-            : [_database.DailyStatistics.OrderByDescending(statistics => statistics.Id).FirstOrDefault()!];
+            : [database.DailyStatistics.OrderByDescending(statistics => statistics.Id).FirstOrDefault()!];
 
         DailyStatistics? aggregatedStats = Aggregate(
             dailyStats.Where(statistics => statistics is not null).ToList(), rangeEnd);
@@ -97,8 +92,8 @@ public class GetDailyStatisticsCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHe
             return;
         }
 
-        sendText = await _scoreHelper.GetDailyStatisticsSendText(
-            playmode, aggregatedStats, _osuApiV2, language, rangeStart, rangeEnd);
+        sendText = await scoreHelper.GetDailyStatisticsSendText(
+            playmode, aggregatedStats, osuApiV2, language, rangeStart, rangeEnd);
         await Context.Reply.SendAsync(sendText);
     }
 
@@ -154,12 +149,12 @@ public class GetDailyStatisticsCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHe
 
     protected string GetUsageText(ILocalization language)
     {
-        DailyStatistics? firstAvailableDate = _database.DailyStatistics
+        DailyStatistics? firstAvailableDate = database.DailyStatistics
             .Where(statistics => statistics.Scores.Any())
             .OrderBy(statistics => statistics.DayOfStatistic)
             .ThenBy(statistics => statistics.Id)
             .FirstOrDefault();
-        DailyStatistics? lastAvailableDate = _database.DailyStatistics
+        DailyStatistics? lastAvailableDate = database.DailyStatistics
             .Where(statistics => statistics.Scores.Any())
             .OrderByDescending(statistics => statistics.DayOfStatistic)
             .ThenByDescending(statistics => statistics.Id)

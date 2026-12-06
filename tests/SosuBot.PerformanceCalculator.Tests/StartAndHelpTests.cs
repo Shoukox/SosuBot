@@ -132,6 +132,16 @@ public sealed class StartAndHelpTests
         Assert.False(StartOnboarding.IsNicknameAnswer(new Message { Text = "mrekk", Chat = new Chat { Id = 1 } }, BotId));
     }
 
+    /// <summary>Telegram cuts the text of a callback popup at 200 characters.</summary>
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void TheSettingsPopupForNonAdminsFitsAPopup(string languageName)
+    {
+        ILocalization language = Language(languageName);
+
+        Assert.InRange(language.group_settingsOnlyForAdmins.Length, 1, 200);
+    }
+
     [Fact]
     public void TheExamplesPictureHasItsSizeEvenWithoutTheExamples()
     {

@@ -17,7 +17,6 @@ public sealed class GetRankingCommand(BanchoApiV2 osuApiV2, RateLimiterFactory r
     public static readonly string[] Commands = ["/ranking"];
     public static readonly string Description = "показать рейтинг игроков";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
     private readonly RateLimiterFactory _rateLimiterFactory = rateLimiterFactory;
 
     public override async Task ExecuteAsync()
@@ -28,7 +27,7 @@ public sealed class GetRankingCommand(BanchoApiV2 osuApiV2, RateLimiterFactory r
         var parameters = Context.Update.Text!.GetCommandParameters()!;
 
         var countryCode = parameters.Length > 0 ? parameters[0] : null;
-        List<UserStatistics>? users = await OsuRankings.GetCountryPlayersAsync(_osuApiV2, Playmode.Osu, countryCode, 20,
+        List<UserStatistics>? users = await OsuRankings.GetCountryPlayersAsync(osuApiV2, Playmode.Osu, countryCode, 20,
             Context.CancellationToken);
 
         if (users == null)

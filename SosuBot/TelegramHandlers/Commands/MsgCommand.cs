@@ -17,13 +17,11 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
 {
     public static readonly string[] Commands = ["/msg"];
     public static readonly string Description = "отправить сообщение пользователю";
-    private readonly BotContext _database = database;
-    private readonly ILogger<MsgCommand> _logger = logger;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
         if (osuUserInDatabase is null || !osuUserInDatabase.IsAdmin) return;
 
         var parameters = Context.Update.Text!.GetCommandParameters()!;
@@ -31,7 +29,7 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
         {
             var msg = string.Join(" ", parameters[1..]);
 
-            foreach (TelegramChat? chat in _database.TelegramChats.ToList())
+            foreach (TelegramChat? chat in database.TelegramChats.ToList())
                 try
                 {
                     await Task.Delay(500);
@@ -39,20 +37,20 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
                 }
                 catch (ApiRequestException reqEx)
                 {
-                    _logger.LogError(reqEx, "Telegram rejected a broadcast message in MsgCommand");
+                    logger.LogError(reqEx, "Telegram rejected a broadcast message in MsgCommand");
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to send a broadcast message in MsgCommand");
+                    logger.LogError(ex, "Failed to send a broadcast message in MsgCommand");
                 }
         }
         else if (parameters[0] == "all_except_uzosu_check")
         {
             string msg = string.Join(" ", parameters[1..]);
-            OsuUser adminUser = _database.OsuUsers.First(m => m.IsAdmin); // Shoukko
-            TelegramChat exceptChat = _database.TelegramChats.First(m => m.ChatId == -1002693455476); // uzosu
+            OsuUser adminUser = database.OsuUsers.First(m => m.IsAdmin); // Shoukko
+            TelegramChat exceptChat = database.TelegramChats.First(m => m.ChatId == -1002693455476); // uzosu
 
-            List<TelegramChat> allChats = _database.TelegramChats.ToList();
+            List<TelegramChat> allChats = database.TelegramChats.ToList();
             List<TelegramChat> filteredChats = allChats.Where(chat =>
             {
                 // Skip the exceptChat
@@ -73,10 +71,10 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
         else if (parameters[0] == "all_except_uzosu")
         {
             string msg = string.Join(" ", parameters[1..]);
-            OsuUser adminUser = _database.OsuUsers.First(m => m.IsAdmin); // Shoukko
-            TelegramChat exceptChat = _database.TelegramChats.First(m => m.ChatId == -1002693455476); // uzosu
+            OsuUser adminUser = database.OsuUsers.First(m => m.IsAdmin); // Shoukko
+            TelegramChat exceptChat = database.TelegramChats.First(m => m.ChatId == -1002693455476); // uzosu
 
-            List<TelegramChat> allChats = _database.TelegramChats.ToList();
+            List<TelegramChat> allChats = database.TelegramChats.ToList();
             List<TelegramChat> filteredChats = allChats.Where(chat =>
             {
                 // Skip the exceptChat
@@ -104,11 +102,11 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
                 }
                 catch (ApiRequestException reqEx)
                 {
-                    _logger.LogError(reqEx, "Telegram rejected a broadcast message in MsgCommand");
+                    logger.LogError(reqEx, "Telegram rejected a broadcast message in MsgCommand");
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Failed to send a broadcast message in MsgCommand");
+                    logger.LogError(ex, "Failed to send a broadcast message in MsgCommand");
                 }
 
             await Context.BotClient.SendMessage(adminUser.TelegramId, $"Завершено. Успешно отправлено в {sent}/{filteredChats.Count} чатов", ParseMode.Html);
@@ -131,7 +129,7 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
             if (parameters[1] == "all")
             {
                 var chats = 0;
-                foreach (TelegramChat chat in _database.TelegramChats)
+                foreach (TelegramChat chat in database.TelegramChats)
                     try
                     {
                         await Task.Delay(500);
@@ -140,17 +138,17 @@ public sealed class MsgCommand(BotContext database, ILogger<MsgCommand> logger) 
                     }
                     catch (ApiRequestException reqEx)
                     {
-                        _logger.LogError(reqEx, "Telegram rejected a chat membership check in MsgCommand");
+                        logger.LogError(reqEx, "Telegram rejected a chat membership check in MsgCommand");
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Failed to check chat membership in MsgCommand");
+                        logger.LogError(ex, "Failed to check chat membership in MsgCommand");
                         await Context.Update.ReplyAsync(
                             Context.BotClient,
                             "Не удалось проверить один из чатов. Подробности сохранены в журнале ошибок.");
                     }
 
-                await Context.Reply.SendAsync(LocalizationMessageHelper.AdminChatsSummary(language, $"{chats}", $"{_database.TelegramChats.Count()}"));
+                await Context.Reply.SendAsync(LocalizationMessageHelper.AdminChatsSummary(language, $"{chats}", $"{database.TelegramChats.Count()}"));
             }
         }
         else

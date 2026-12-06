@@ -33,14 +33,7 @@ namespace SosuBot.TelegramHandlers.Text;
 public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, CachingHelper cachingHelper, ICommandRateLimits rateLimits, BeatmapsService beatmapsService, BotContext database, ILogger<TextHandler> logger, PlayEvaluator playEvaluator, AiChatResponder aiChatResponder, BeatmapLookup beatmapLookup, IOptions<BotConfiguration> botConfig, IOsuPlayerDirectory osuPlayers, ScoreCardService scoreCards, UserProfileCardService profileCards, BeatmapCardService beatmapCards) : CommandBase<Message>
 {
     private readonly BotConfiguration _botConfig = botConfig.Value;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
-    private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly CachingHelper _cachingHelper = cachingHelper;
     private readonly BeatmapsService _beatmapsService = beatmapsService;
-    private readonly BotContext _database = database;
-    private readonly ILogger<TextHandler> _logger = logger;
-    private readonly PlayEvaluator _playEvaluator = playEvaluator;
-    private readonly AiChatResponder _aiChatResponder = aiChatResponder;
 
     public override async Task ExecuteAsync()
     {
@@ -65,7 +58,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
             return false;
 
         ILocalization language = Context.GetLocalization();
-        PlayerLink? link = await PlayerLinking.LinkAsync(_database, osuPlayers, from.Id, Context.Update.Text!,
+        PlayerLink? link = await PlayerLinking.LinkAsync(database, osuPlayers, from.Id, Context.Update.Text!,
             Context.CancellationToken);
         if (link is null)
         {
@@ -90,7 +83,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
             return false;
 
         // Without access the message is handled like any other text.
-        return await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, _database,
+        return await aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt, database,
             Context.CancellationToken) != AiResponseOutcome.Denied;
     }
 
@@ -99,13 +92,13 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (OsuHelper.ParseOsuScoreLink(Context.Update.GetAllLinks(), out long? scoreId) == null) return;
         if (!await IsAllowedAsync()) return;
 
-        Score? score = await _osuApiV2.Scores.GetScore(scoreId!.Value);
+        Score? score = await osuApiV2.Scores.GetScore(scoreId!.Value);
         if (score == null) return;
 
-        BeatmapExtended? beatmap = await _cachingHelper.GetOrCacheBeatmap(score.BeatmapId!.Value, _osuApiV2);
+        BeatmapExtended? beatmap = await cachingHelper.GetOrCacheBeatmap(score.BeatmapId!.Value, osuApiV2);
         if (beatmap is null) return;
 
-        BeatmapsetExtended? beatmapset = await _cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId.Value, _osuApiV2);
+        BeatmapsetExtended? beatmapset = await cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId.Value, osuApiV2);
         if (beatmapset is null) return;
 
         Playmode currentPlaymode = Modes.FromId(score.RulesetId) ?? Modes.FromId(beatmap.ModeInt) ?? Playmode.Osu;
@@ -115,7 +108,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
             await using MemoryStream picture = await scoreCards.GenerateAsync(score, beatmap, currentPlaymode,
                 Context.CancellationToken);
             string caption = ScoreCardService.Caption(score.UserId ?? 0, score.User?.Username ?? "", score, beatmap,
-                beatmapset, _scoreHelper);
+                beatmapset, scoreHelper);
             await Context.Update.ReplyPhotoAsync(Context.BotClient, new InputFileStream(picture, "score.jpg"), caption);
             return;
         }
@@ -135,19 +128,19 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (OsuHelper.ParseOsuUserLink(Context.Update.GetAllLinks(), out var userId) == null) return;
         if (!await IsAllowedAsync()) return;
 
-        UserExtend? user = (await _osuApiV2.Users.GetUser($"{userId}", new GetUserQueryParameters()))?.UserExtend;
+        UserExtend? user = (await osuApiV2.Users.GetUser($"{userId}", new GetUserQueryParameters()))?.UserExtend;
         if (user == null) return;
 
         Playmode playmode = Modes.Parse(user.Playmode) ?? Playmode.Osu;
         UserProfileDifferenceTexts profileDifferenceTexts =
-            await UserHelper.CompareWithLastViewAsync(_database, user, playmode);
+            await UserHelper.CompareWithLastViewAsync(database, user, playmode);
 
         if (await PicturesWantedAsync())
         {
             await using MemoryStream picture = await profileCards.GenerateAsync(user, playmode, profileDifferenceTexts,
                 Context.CancellationToken);
             await Context.Update.ReplyPhotoAsync(Context.BotClient, new InputFileStream(picture, "profile.png"),
-                UserProfileWidget.BuildCaption(user, playmode, _scoreHelper),
+                UserProfileWidget.BuildCaption(user, playmode, scoreHelper),
                 replyMarkup: UserHelper.BuildUserPictureKeyboard(user.Id!.Value, playmode));
             return;
         }
@@ -163,7 +156,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
 
         if (beatmapLink.SkipsCard)
         {
-            _logger.LogInformation(language.text_beatmapLinkSkipLog, beatmapLink.Text);
+            logger.LogInformation(language.text_beatmapLinkSkipLog, beatmapLink.Text);
             return;
         }
 
@@ -175,7 +168,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         int beatmapId = beatmap.Id!.Value;
 
         BeatmapsetExtended? beatmapset = found.Beatmapset ??
-                                         await _cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId!.Value, _osuApiV2);
+                                         await cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId!.Value, osuApiV2);
         if (beatmapset == null) return;
 
         Playmode playmode = Modes.FromOsu(beatmap.Mode, beatmap.ModeInt) ?? Playmode.Osu;
@@ -191,7 +184,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         osu.Game.Rulesets.Mods.Mod[] lazerModsToApply = modsFromMessage.Distinct().ToArray();
 
         Task<PlayEvaluation> EvaluatePresetAsync(ScoringSystem scoringSystem, double accuracy) =>
-            _playEvaluator.EvaluateAsync(Play.Hypothetical(playmode, lazerModsToApply, scoringSystem, accuracy), beatmap,
+            playEvaluator.EvaluateAsync(Play.Hypothetical(playmode, lazerModsToApply, scoringSystem, accuracy), beatmap,
                 Context.CancellationToken);
 
         // 99% and 98% plays in both scoring systems; each evaluation also carries the SS of its mods. osu!mania shows
@@ -223,9 +216,9 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         double? difficultyRatingForGivenMods = lazer99.StarRating;
         if (difficultyRatingForGivenMods == null)
         {
-            difficultyRatingForGivenMods = (await OsuStarRatings.GetAsync(_osuApiV2, beatmap.Id.Value, playmode,
+            difficultyRatingForGivenMods = (await OsuStarRatings.GetAsync(osuApiV2, beatmap.Id.Value, playmode,
                 lazerModsToApply.Where(m => m is not ModClassic).Select(m => new OsuApi.BanchoV2.Models.Mod { Acronym = m.Acronym }),
-                _logger, Context.CancellationToken)).Stars;
+                logger, Context.CancellationToken)).Stars;
         }
 
         var textToSend = LocalizationMessageHelper.SendMapInfo(language,
@@ -237,10 +230,10 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
             $"{beatmapset.Creator}",
             $"{beatmap.Status}",
             $"{beatmap.Id}",
-            $"{_scoreHelper.GetFormattedNumConsideringNull(modded.CircleSize, round: false, format: "N1")}",
-            $"{_scoreHelper.GetFormattedNumConsideringNull(modded.ApproachRate, round: false, format: "N1")}",
-            $"{_scoreHelper.GetFormattedNumConsideringNull(modded.DrainRate, round: false, format: "N1")}",
-            $"{_scoreHelper.GetFormattedNumConsideringNull(modded.Bpm, round: false)}",
+            $"{scoreHelper.GetFormattedNumConsideringNull(modded.CircleSize, round: false, format: "N1")}",
+            $"{scoreHelper.GetFormattedNumConsideringNull(modded.ApproachRate, round: false, format: "N1")}",
+            $"{scoreHelper.GetFormattedNumConsideringNull(modded.DrainRate, round: false, format: "N1")}",
+            $"{scoreHelper.GetFormattedNumConsideringNull(modded.Bpm, round: false)}",
             classicSSText,
             classic99Text,
             classic98Text,
@@ -269,7 +262,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (beatmapContainsTooManyHitObjects)
             textToSend += $"\n{language.text_tooManyObjectsNoPp}";
 
-        InputFile cover = await _cachingHelper.GetOrCacheBeatmapsetCover(beatmapset.Id!.Value);
+        InputFile cover = await cachingHelper.GetOrCacheBeatmapsetCover(beatmapset.Id!.Value);
 
         try
         {
@@ -285,7 +278,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
 
     /// <summary>Whether this chat chose pictures in /start: link answers then come as cards, like the commands.</summary>
     private Task<bool> PicturesWantedAsync() =>
-        _database.WantsPicturesAsync(Context.Update.Chat.Id, Context.CancellationToken);
+        database.WantsPicturesAsync(Context.Update.Chat.Id, Context.CancellationToken);
 
     /// <summary>Link cards are limited like commands, but only when a link is there to answer.</summary>
     private Task<bool> IsAllowedAsync() =>

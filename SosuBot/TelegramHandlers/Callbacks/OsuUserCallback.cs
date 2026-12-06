@@ -17,7 +17,6 @@ public class OsuUserCallback(ScoreHelper scoreHelper, BotContext database, Playe
 {
     public static readonly string Command = "user";
     private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
@@ -36,7 +35,7 @@ public class OsuUserCallback(ScoreHelper scoreHelper, BotContext database, Playe
             return;
         }
 
-        UserProfileDifferenceTexts differences = await UserHelper.CompareWithLastViewAsync(_database, user, playmode);
+        UserProfileDifferenceTexts differences = await UserHelper.CompareWithLastViewAsync(database, user, playmode);
         string textToSend = UserProfileText.Of(language, user, playmode, differences);
 
         InlineKeyboardMarkup ik = UserHelper.BuildUserModeKeyboard(user.Id!.Value);

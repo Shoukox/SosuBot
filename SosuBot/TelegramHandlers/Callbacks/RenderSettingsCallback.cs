@@ -17,8 +17,6 @@ namespace SosuBot.TelegramHandlers.Callbacks;
 public class RenderSettingsCallback(ReplayRenderService replayRenderService, BotContext database) : CommandBase<CallbackQuery>
 {
     public static readonly string Command = "rs";
-    private readonly ReplayRenderService _replayRenderService = replayRenderService;
-    private readonly BotContext _database = database;
 
     private long _chatId;
     private OsuUser _osuUser = null!;
@@ -41,7 +39,7 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
             return;
         }
 
-        OsuUser? osuUser = await _database.OsuUsers.FindAsync(_chatId);
+        OsuUser? osuUser = await database.OsuUsers.FindAsync(_chatId);
         if (osuUser == null)
         {
             await Context.Reply.AnswerAsync(language.error_userNotSetHimself);
@@ -187,7 +185,7 @@ public class RenderSettingsCallback(ReplayRenderService replayRenderService, Bot
             return;
         }
 
-        IEnumerable<string>? availableSkins = await _replayRenderService.GetAvailableSkins();
+        IEnumerable<string>? availableSkins = await replayRenderService.GetAvailableSkins();
         if (availableSkins is null)
         {
             await Context.Reply.AnswerAsync(Context.GetLocalization().render_settings_serverOfflineUseSetSkin);

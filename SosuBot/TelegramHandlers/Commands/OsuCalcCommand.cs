@@ -28,7 +28,6 @@ public class OsuCalcCommand(ScoreHelper scoreHelper, PlayEvaluator playEvaluator
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
 
     private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly PlayEvaluator _playEvaluator = playEvaluator;
 
     public override async Task ExecuteAsync()
     {
@@ -64,10 +63,10 @@ public class OsuCalcCommand(ScoreHelper scoreHelper, PlayEvaluator playEvaluator
             return;
         }
 
-        PlayEvaluation lazer = await _playEvaluator.EvaluateAsync(
+        PlayEvaluation lazer = await playEvaluator.EvaluateAsync(
             Play.Hypothetical(playmode, mods, ScoringSystem.Lazer, accuracy, statistics), beatmap,
             Context.CancellationToken);
-        PlayEvaluation stable = await _playEvaluator.EvaluateAsync(
+        PlayEvaluation stable = await playEvaluator.EvaluateAsync(
             Play.Hypothetical(playmode, mods, ScoringSystem.Stable, accuracy, statistics), beatmap,
             Context.CancellationToken);
 

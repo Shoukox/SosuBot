@@ -22,9 +22,7 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
     public static readonly string[] Commands = ["/score", "/s"];
     public static readonly string Description = "[beatmap_link или beatmap_id] ваши рекорды на карте";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
     protected readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly CachingHelper _cachingHelper = cachingHelper;
 
     public override async Task ExecuteAsync()
     {
@@ -67,14 +65,14 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
         var areScoresFromOtherRuleset = false;
         Playmode? beatmapPlaymode = null;
 
-        GetUserBeatmapScoresResponse? scoresResponse = await _osuApiV2.Beatmaps.GetUserBeatmapScores(beatmapId,
+        GetUserBeatmapScoresResponse? scoresResponse = await osuApiV2.Beatmaps.GetUserBeatmapScores(beatmapId,
             player.Id!.Value,
             new GetUserBeatmapScoresQueryParameters { Ruleset = playmode.ToRuleset() });
 
         if (scoresResponse?.Scores?.Length == 0)
         {
             areScoresFromOtherRuleset = true;
-            scoresResponse = await _osuApiV2.Beatmaps.GetUserBeatmapScores(beatmapId,
+            scoresResponse = await osuApiV2.Beatmaps.GetUserBeatmapScores(beatmapId,
                 player.Id!.Value,
                 new GetUserBeatmapScoresQueryParameters()); // Ruleset defaults to beatmaps ruleset
         }
@@ -97,7 +95,7 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
         }
 
         BeatmapExtended beatmap = foundBeatmap;
-        beatmapset ??= await _cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId!.Value, _osuApiV2);
+        beatmapset ??= await cachingHelper.GetOrCacheBeatmapset(beatmap.BeatmapsetId!.Value, osuApiV2);
         await beatmapLookup.RememberAsync(Context.Update.Chat.Id, beatmapId, Context.CancellationToken);
 
         await SendScoresAsync(language, player, scores, beatmap, beatmapset!,
@@ -106,7 +104,7 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
         // «No records on <beatmap> for <player>», each a link, so it is clear which beatmap was looked at.
         async Task<string> NoRecordsAsync()
         {
-            beatmapset ??= await _cachingHelper.GetOrCacheBeatmapset(foundBeatmap.BeatmapsetId!.Value, _osuApiV2);
+            beatmapset ??= await cachingHelper.GetOrCacheBeatmapset(foundBeatmap.BeatmapsetId!.Value, osuApiV2);
             string beatmapName = $"{beatmapset?.Title} [{foundBeatmap.Version}]".EncodeHtml()!;
             string beatmapUrl = foundBeatmap.Url ?? $"{OsuConstants.BaseBeatmapUrl}{beatmapId}";
             return language.score_noRecords.Fill([

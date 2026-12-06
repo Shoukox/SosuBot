@@ -11,8 +11,6 @@ namespace SosuBot.TelegramHandlers.Commands;
 
 public sealed class OsuChatstatsIncludeCommand(BotContext database) : CommandBase<Message>
 {
-    private readonly BotContext _database = database;
-
     public static readonly string[] Commands = ["/include"];
     public static readonly string Description = "[username] включить пользователя обратно в /chatstats";
 
@@ -30,7 +28,7 @@ public sealed class OsuChatstatsIncludeCommand(BotContext database) : CommandBas
             await Context.Reply.SendAsync(language.group_onlyForAdmins);
             return;
         }
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
         await Context.Reply.WaitAsync();
 
@@ -42,7 +40,7 @@ public sealed class OsuChatstatsIncludeCommand(BotContext database) : CommandBas
         }
 
         var osuUsernameToExclude = parameters[0];
-        OsuUser? osuUserToExclude = _database.OsuUsers.AsEnumerable().FirstOrDefault(m =>
+        OsuUser? osuUserToExclude = database.OsuUsers.AsEnumerable().FirstOrDefault(m =>
             m.OsuUsername.Trim().ToLowerInvariant() == osuUsernameToExclude.Trim().ToLowerInvariant());
         if (osuUserToExclude is null)
         {

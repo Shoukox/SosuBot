@@ -10,8 +10,6 @@ namespace SosuBot.TelegramHandlers.Commands;
 
 public sealed class OsuChatstatsCommand(BotContext database) : CommandBase<Message>
 {
-    private readonly BotContext _database = database;
-
     public static readonly string[] Commands = ["/chatstats", "/stats"];
     public static readonly string Description = "топ-10 игроков в чате";
 
@@ -23,7 +21,7 @@ public sealed class OsuChatstatsCommand(BotContext database) : CommandBase<Messa
             await Context.Reply.SendAsync(language.group_onlyForGroups);
             return;
         }
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
         if (chatInDatabase is null)
         {
             await Context.Reply.SendAsync(language.error_baseMessage);
@@ -55,7 +53,7 @@ public sealed class OsuChatstatsCommand(BotContext database) : CommandBase<Messa
         chatInDatabase.ExcludeFromChatstats ??= [];
         foreach (long memberId in memberIds)
         {
-            OsuUser? foundMember = await _database.OsuUsers.FindAsync(memberId);
+            OsuUser? foundMember = await database.OsuUsers.FindAsync(memberId);
             if (foundMember != null && !chatInDatabase.ExcludeFromChatstats.Contains(foundMember.OsuUserId))
                 foundChatMembers.Add(foundMember);
         }

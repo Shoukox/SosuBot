@@ -17,15 +17,12 @@ public sealed class AiCommand(AiChatResponder aiChatResponder, BotContext databa
     public static readonly string[] Commands = ["/ai"];
     public static readonly string Description = "поговорить с ИИ (в разработке)";
 
-    private readonly AiChatResponder _aiChatResponder = aiChatResponder;
-    private readonly BotContext _database = database;
-
     public override async Task ExecuteAsync()
     {
         // Everything after the command, line breaks included; a bare "/ai" in reply to a message asks about it.
         string prompt = AiChatMemory.ExtractAiCommandPrompt(AiChatMemory.TextWithLinks(Context.Update)!) ?? "";
-        AiResponseOutcome outcome = await _aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt,
-            _database, Context.CancellationToken);
+        AiResponseOutcome outcome = await aiChatResponder.RespondAsync(Context.BotClient, Context.Update, prompt,
+            database, Context.CancellationToken);
         if (outcome == AiResponseOutcome.Denied)
             await Context.Reply.SendAsync(Context.GetLocalization().ai_inDevelopment);
     }

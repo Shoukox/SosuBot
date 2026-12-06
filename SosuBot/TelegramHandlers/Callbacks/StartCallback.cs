@@ -47,7 +47,7 @@ public sealed class StartCallback(BotContext database, ReplyStyleExamples exampl
         // In a group the answer is the whole chat's, like its language.
         if (!await TelegramHelper.IsGroupAdmin(Context.BotClient, message.Chat, Context.Update.From.Id))
         {
-            await Context.Reply.AnswerAsync(language.group_onlyForAdmins, showAlert: true);
+            await Context.Reply.AnswerAsync(language.group_settingsOnlyForAdmins, showAlert: true);
             return;
         }
 

@@ -10,15 +10,13 @@ namespace SosuBot.TelegramHandlers.Commands;
 
 public sealed class OsuModeCommand(BotContext database) : CommandBase<Message>
 {
-    private readonly BotContext _database = database;
-
     public static readonly string[] Commands = ["/mode"];
     public static readonly string Description = "установить игровой режим по умолчанию";
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
-        OsuUser? osuUserInDatabase = await _database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
 
         var msgText = Context.Update.Text!;
         var parameters = msgText.GetCommandParameters()!;
