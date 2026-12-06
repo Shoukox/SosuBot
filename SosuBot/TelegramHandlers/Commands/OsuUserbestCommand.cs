@@ -25,15 +25,12 @@ public class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, B
     public static readonly string[] Commands = ["/userbest", "/best"];
     public static readonly string Description = "[user] [mode] лучшие игры игрока";
     public override RateLimiterFactory.RateLimitPolicy? RateLimit => RateLimiterFactory.RateLimitPolicy.Command;
-    private readonly BanchoApiV2 _osuApiV2 = osuApiV2;
-    private readonly ScoreHelper _scoreHelper = scoreHelper;
-    private readonly BotContext _database = database;
 
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
 
-        TelegramChat? chatInDatabase = await _database.TelegramChats.FindAsync(Context.Update.Chat.Id);
+        TelegramChat? chatInDatabase = await database.TelegramChats.FindAsync(Context.Update.Chat.Id);
 
         await Context.Reply.WaitAsync();
 
@@ -58,7 +55,7 @@ public class OsuUserbestCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, B
         string osuUsernameForUserbest = player.Username!;
         long osuUserIdForUserbest = player.Id!.Value;
 
-        Score[] bestScores = (await _osuApiV2.Users.GetUserScores(osuUserIdForUserbest, ScoreType.Best,
+        Score[] bestScores = (await osuApiV2.Users.GetUserScores(osuUserIdForUserbest, ScoreType.Best,
             new GetUserScoreQueryParameters { Limit = UserBestPages.PageSize, Mode = ruleset }))!.Scores;
 
         if (bestScores.Length == 0)

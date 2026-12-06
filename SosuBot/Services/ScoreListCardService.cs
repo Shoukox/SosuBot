@@ -20,8 +20,9 @@ public sealed class ScoreListCardService(
     PlayEvaluator evaluator,
     ScoreListCardGenerator generator)
 {
-    /// <summary>A page of /userbest.</summary>
-    public MemoryStream BestPage(ILocalization language, IReadOnlyList<Score> scores, Playmode mode, int? bestCount) =>
+    /// <summary>A page of /userbest, each score with its place in the player's best.</summary>
+    public MemoryStream BestPage(ILocalization language, IEnumerable<(Score Score, int Number)> scores, Playmode mode,
+        int? bestCount) =>
         generator.Generate(BestPageData(language, scores, mode, bestCount, DateTime.UtcNow));
 
     /// <summary>/lastbest: the newest of the player's best scores, each with its place among them.</summary>
@@ -36,12 +37,12 @@ public sealed class ScoreListCardService(
         Dictionary<int, Task<byte[]?>> covers = plays.Select(play => play.Beatmap.BeatmapsetId).OfType<int>().Distinct()
             .ToDictionary(id => id, id => images.DownloadBeatmapCoverAsync(id, cancellationToken));
         var rows = new List<ScoreListRow>();
-        foreach (RecentPlay play in plays)
+        foreach ((RecentPlay play, int index) in plays.Select((play, index) => (play, index)))
         {
             PlayEvaluation evaluation = await evaluator.EvaluateAsync(Play.FromScore(play.Score, play.Mode), play.Beatmap,
                 cancellationToken);
             byte[]? cover = play.Beatmap.BeatmapsetId is { } id ? await covers[id] : null;
-            rows.Add(RecentRow(language, play, evaluation, cover, DateTime.UtcNow));
+            rows.Add(RecentRow(language, play, index + 1, evaluation, cover, DateTime.UtcNow));
         }
 
         return generator.Generate(new ScoreListCardData { Title = language.last_title, Rows = rows });
@@ -52,30 +53,30 @@ public sealed class ScoreListCardService(
         IEnumerable<(Score Score, int Number)> scores) =>
         $"🎮 {UserHelper.GetUserProfileUrlWrappedInUsernameString((int)playerId, $"<b>{playerName.EncodeHtml()}</b>")} " +
         $"({mode.ToGamemode()})\n" +
-        $"🔗 {string.Join(" | ", scores.Select(entry => ScoreText.Link(entry.Score.Id, $"{entry.Number}")))}";
+        $"🔗 {string.Join(" | ", scores.Select(entry => ScoreText.Link(entry.Score.Id, $"score{entry.Number}")))}";
 
-    public static ScoreListCardData BestPageData(ILocalization language, IReadOnlyList<Score> scores, Playmode mode,
-        int? bestCount, DateTime nowUtc) => new()
+    public static ScoreListCardData BestPageData(ILocalization language, IEnumerable<(Score Score, int Number)> scores,
+        Playmode mode, int? bestCount, DateTime nowUtc) => new()
     {
         Title = language.userbest_title,
         Count = bestCount,
-        Rows = scores.Select(score => BestRow(language, score, mode, When(language, score, nowUtc))).ToArray()
+        Rows = scores.Select(entry => BestRow(language, entry.Score, entry.Number, mode, nowUtc)).ToArray()
     };
 
     public static ScoreListCardData LatestBestData(ILocalization language,
         IEnumerable<(Score Score, int Place)> scores, Playmode mode, DateTime nowUtc) => new()
     {
         Title = language.lastBest_title,
-        Rows = scores.Select(entry =>
-            BestRow(language, entry.Score, mode, $"{When(language, entry.Score, nowUtc)} | #{entry.Place}")).ToArray()
+        Rows = scores.Select(entry => BestRow(language, entry.Score, entry.Place, mode, nowUtc)).ToArray()
     };
 
-    public static ScoreListRow RecentRow(ILocalization language, RecentPlay play, PlayEvaluation evaluation, byte[]? cover,
-        DateTime nowUtc)
+    public static ScoreListRow RecentRow(ILocalization language, RecentPlay play, int number, PlayEvaluation evaluation,
+        byte[]? cover, DateTime nowUtc)
     {
         (Score score, BeatmapExtended beatmap, Playmode mode, Beatmapset? beatmapset) = play;
         return new ScoreListRow
         {
+            Number = number,
             Rank = ScoreFormat.RankOf(score.Rank, score.Passed),
             Title = beatmapset?.Title ?? "",
             Artist = Artist(language, beatmapset),
@@ -92,13 +93,15 @@ public sealed class ScoreListCardService(
         };
     }
 
-    private static ScoreListRow BestRow(ILocalization language, Score score, Playmode mode, string when) => new()
+    private static ScoreListRow BestRow(ILocalization language, Score score, int number, Playmode mode, DateTime nowUtc) =>
+        new()
     {
+        Number = number,
         Rank = ScoreFormat.RankOf(score.Rank, score.Passed),
         Title = score.Beatmapset?.Title ?? "",
         Artist = Artist(language, score.Beatmapset),
         Difficulty = score.Beatmap?.Version ?? "",
-        When = when,
+        When = When(language, score, nowUtc),
         Mods = ModBadges.Of(score.Mods, mode),
         AccuracyPercent = (score.Accuracy ?? 0) * 100d,
         Side = $"{ScoreFormat.WholePp(score.Weight?.Pp)}pp",

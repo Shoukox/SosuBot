@@ -60,11 +60,11 @@ public class OsuUserBestCallback(BanchoApiV2 osuApiV2, PlayerLookup playerLookup
             PlayerLookupResult lookup = await playerLookup.FindAsync(
                 new PlayerRequest(new PlayerTarget.OsuId(request.PlayerId), request.Mode, Context.Update.From.Id),
                 Context.CancellationToken);
+            (Score Score, int Number)[] numbered = scores.Select(UserBestPages.Numbered(request.Page)).ToArray();
             await using MemoryStream picture =
-                cards.BestPage(language, scores, request.Mode, lookup.Player?.ScoresBestCount);
+                cards.BestPage(language, numbered, request.Mode, lookup.Player?.ScoresBestCount);
             await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "userbest.png"),
-                ScoreListCardService.Caption(request.PlayerId, request.PlayerName, request.Mode,
-                    scores.Select(UserBestPages.Numbered(request.Page))), keyboard);
+                ScoreListCardService.Caption(request.PlayerId, request.PlayerName, request.Mode, numbered), keyboard);
         }
         else
         {

@@ -162,13 +162,9 @@ public interface ILocalization
 
     public string calc_onlySupportsModeMaps { get; }
     public string calc_tooManyObjects { get; }
-    public string calc_invalidScoreStats { get; }
-    public string calc_std_usage { get; }
-    public string calc_mania_usage { get; }
     public string calc_usage { get; }
 
     public string last_usage { get; }
-    public string last_unknownModsNoPp { get; }
     public string last_tooManyObjectsLimitedInfo { get; }
     public string last_humanizerCulture { get; }
 
@@ -194,6 +190,8 @@ public interface ILocalization
     public string admin_countFormat { get; }
     public string admin_chatsSummary { get; }
 
+    /// <summary>/score found no records: the beatmap and the player, each as a link.</summary>
+    public string score_noRecords { get; }
     public string score_noLeaderboardNoOnlineScores { get; }
     public string score_replayAvailable { get; }
 
@@ -219,8 +217,6 @@ public interface ILocalization
     public string replayRender_onlyOsuStd { get; }
     public string replayRender_errorWithReason { get; }
     public string replayRender_finishedWithLink { get; }
-    public string replayRender_skinDownload { get; }
-    public string replayRender_defaultSkin { get; }
     public string replayRender_cancelled { get; }
     public string replayRender_beatmapLengthTooLong { get; }
 

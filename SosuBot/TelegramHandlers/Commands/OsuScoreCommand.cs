@@ -8,6 +8,7 @@ using SosuBot.Beatmaps;
 using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers;
+using SosuBot.Helpers.OutputText;
 using SosuBot.Localization;
 using SosuBot.Players;
 using SosuBot.Services.Synchronization;
@@ -80,7 +81,7 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
 
         if (scoresResponse is null)
         {
-            await Context.Reply.SendAsync(language.error_noRecords + $"\n{language.score_noLeaderboardNoOnlineScores}");
+            await Context.Reply.SendAsync(await NoRecordsAsync() + $"\n{language.score_noLeaderboardNoOnlineScores}");
             return;
         }
 
@@ -91,7 +92,7 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
 
         if (scores.Length == 0)
         {
-            await Context.Reply.SendAsync(language.error_noRecords);
+            await Context.Reply.SendAsync(await NoRecordsAsync());
             return;
         }
 
@@ -101,6 +102,18 @@ public class OsuScoreCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cach
 
         await SendScoresAsync(language, player, scores, beatmap, beatmapset!,
             beatmapPlaymode ?? playmode);
+
+        // «No records on <beatmap> for <player>», each a link, so it is clear which beatmap was looked at.
+        async Task<string> NoRecordsAsync()
+        {
+            beatmapset ??= await _cachingHelper.GetOrCacheBeatmapset(foundBeatmap.BeatmapsetId!.Value, _osuApiV2);
+            string beatmapName = $"{beatmapset?.Title} [{foundBeatmap.Version}]".EncodeHtml()!;
+            string beatmapUrl = foundBeatmap.Url ?? $"{OsuConstants.BaseBeatmapUrl}{beatmapId}";
+            return language.score_noRecords.Fill([
+                $"<a href=\"{beatmapUrl}\">{beatmapName}</a>",
+                UserHelper.GetUserProfileUrlWrappedInUsernameString(player.Id!.Value, player.Username.EncodeHtml()!)
+            ]);
+        }
     }
 
     /// <summary>The hint shown when the command is used without a beatmap it can find.</summary>

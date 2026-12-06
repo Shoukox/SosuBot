@@ -17,6 +17,7 @@ public sealed class English : ILocalization
         "🗺 describe a beatmap from its link and a replay from its .osr file\n" +
         "🎬 render replays into videos\n" +
         "💬 keep a chat leaderboard and post new top scores\n" +
+        "   and much more!\n" +
         "\n" +
         "Before we start, answer a couple of questions so I work the way you like.\n" +
         "\n" +
@@ -25,7 +26,7 @@ public sealed class English : ILocalization
     public string start_continue => "Continue ▶️";
 
     public string start_replyStyleQuestion =>
-        "<b>Question 1 of 2.</b> How should I answer /user and /score: with text or with a picture?\n" +
+        "<b>Question 1 of 2.</b> How should I answer commands that show profiles and in-game scores: with text or with a picture?\n" +
         "\n" +
         "On the left is a text answer, on the right a picture. You can change it any time by calling /start again.";
 
@@ -139,24 +140,24 @@ public sealed class English : ILocalization
         "</pre>";
 
 
-    public string command_set_usage => "Examples:\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
-    public string command_mode_usage => "Examples:\n<b>/mode osu</b>\n<b>/mode mania</b>";
-    public string command_user_usage => "Examples:\n<b>/user mrekk</b>\n<b>/user mrekk mode=mania</b>";
-    public string command_userPicture_usage => "Examples:\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
-    public string command_userId_usage => "Example: <b>/userid 12345678</b>";
-    public string command_userbest_usage => "Examples:\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
+    public string command_set_usage => "Examples:\n<b>/set [nickname]</b>\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
+    public string command_mode_usage => "Examples:\n<b>/mode [mode]</b>\n<b>/mode osu</b>\n<b>/mode mania</b>";
+    public string command_user_usage => "Examples:\n<b>/user [nickname] [mode=mode]</b>\n<b>/user mrekk</b>\n<b>/user mrekk mode=mania</b>";
+    public string command_userPicture_usage => "Examples:\n<b>/userp [nickname] [mode=mode]</b>\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
+    public string command_userId_usage => "Examples:\n<b>/userid [id]</b>\n<b>/userid 12345678</b>";
+    public string command_userbest_usage => "Examples:\n<b>/userbest [nickname] [mode]</b>\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
     public string userbest_title => "Best Performance";
     public string lastBest_title => "Latest Best Performance";
     public string last_title => "Recent Plays";
     public string userbest_artist => "by {}";
     public string userbest_weighted => "weighted {}%";
-    public string command_compare_usage => "Examples:\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
-    public string command_score_usage => "Examples:\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> as a reply to a message with a beatmap link";
-    public string command_scorePicture_usage => "Examples:\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> as a reply to a message with a beatmap link";
-    public string command_exclude_usage => "Example: <b>/exclude mrekk</b>";
-    public string command_include_usage => "Example: <b>/include mrekk</b>";
-    public string command_lastPassed_usage => "Example: <b>/lastpassed mrekk 5</b>";
-    public string command_lastBest_usage => "Example: <b>/lastbest mrekk 5</b>";
+    public string command_compare_usage => "Examples:\n<b>/compare [nickname1] [nickname2] [mode]</b>\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
+    public string command_score_usage => "Examples:\n<b>/score [beatmap link] [nickname]</b>\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> as a reply to a message with a beatmap link";
+    public string command_scorePicture_usage => "Examples:\n<b>/scorep [beatmap link] [nickname]</b>\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> as a reply to a message with a beatmap link";
+    public string command_exclude_usage => "Examples:\n<b>/exclude [nickname]</b>\n<b>/exclude mrekk</b>";
+    public string command_include_usage => "Examples:\n<b>/include [nickname]</b>\n<b>/include mrekk</b>";
+    public string command_lastPassed_usage => "Examples:\n<b>/lastpassed [nickname] [count]</b>\n<b>/lastpassed mrekk 5</b>";
+    public string command_lastBest_usage => "Examples:\n<b>/lastbest [nickname] [count]</b>\n<b>/lastbest mrekk 5</b>";
 
     public string randomBeatmap_noCachedBeatmaps => "No <b>{}</b> beatmaps were found in local storage.";
     public string randomBeatmap_usage => "/rnd [osu/mania/taiko/catch]";
@@ -289,13 +290,15 @@ public sealed class English : ILocalization
 
     public string calc_onlySupportsModeMaps => "This command supports only {} maps";
     public string calc_tooManyObjects => "Beatmap has too many objects.";
-    public string calc_invalidScoreStats => "Invalid score statistics";
-    public string calc_std_usage => "/calc x100 x50 xMiss [mods]\nFirst three parameters must be numbers. Mods (HDDT) are optional";
-    public string calc_mania_usage => "/calc x300 x200 x100 x50 xMiss [mods]\nFirst parameters must be numbers. Mods (HDDT) are optional";
-    public string calc_usage => "/calc x100 x50 xMiss [mods] for osu!std\n/calc x100 xMiss [mods] for osu!taiko\n/calc xMiss [mods] for osu!catch\n/calc x300 x200 x100 x50 xMiss [mods] for osu!mania\nYou can also use 99.90 or 98% instead of hit statistics";
+    public string calc_usage => "<b>Any mode:</b> /calc &lt;accuracy%&gt; [mods]\n" +
+                                "<b>osu!std:</b> /calc &lt;x100&gt; &lt;x50&gt; &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!taiko:</b> /calc &lt;x100&gt; &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!catch:</b> /calc &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!mania:</b> /calc &lt;x300&gt; &lt;x200&gt; &lt;x100&gt; &lt;x50&gt; &lt;xMiss&gt; [mods]\n" +
+                                "For example: /calc 99.5% +DTHD\n" +
+                                "or (in reply to a link to an std beatmap) /calc 0 0 5 +DTHD";
 
-    public string last_usage => "/last nickname count\n/last Shoukko 5";
-    public string last_unknownModsNoPp => "Score contains mods unknown to the bot; pp calculation is unavailable.";
+    public string last_usage => "/last [nickname] [count]\n/last Shoukko 5";
     public string last_tooManyObjectsLimitedInfo => "Beatmap has too many objects; available info will be limited.";
     public string last_humanizerCulture => "en-US";
 
@@ -323,6 +326,7 @@ public sealed class English : ILocalization
     public string admin_countFormat => "{}: {}";
     public string admin_chatsSummary => "chats: {}/{}";
 
+    public string score_noRecords => $"{error_baseMessage}\n" + "No records found on the beatmap {} for the player {}";
     public string score_noLeaderboardNoOnlineScores => "If the map has no leaderboard, nobody has online scores on it.";
     public string score_replayAvailable => "To render this score, reply to this message with /render.";
 
@@ -331,7 +335,7 @@ public sealed class English : ILocalization
     public string replayRender_noRenderers => "No available renderers right now. Please try again later.";
     public string replayRender_scoreNotFound => "<a href=\"{}\">Score</a> was not found";
     public string replayRender_scoreHasNoReplay => "<a href=\"{}\">This score</a> has no replay";
-    public string replayRender_usage => "Reply with /render to a .osr file, score link, or osu! beatmap link for autoplay.\nYou can also use: /render auto +DTHD (mods after the command).";
+    public string replayRender_usage => "Reply with /render to a .osr file, score link, or osu! beatmap link for autoplay.\nYou can also use: /render auto +[mods], for example /render auto +DTHD.";
     public string replayRender_invalidReplay => "The uploaded file is not a valid osu! replay (.osr) or is corrupted.";
     public string replayRender_skinNotFound => "Your selected skin was likely not found on the server. Choose another one.";
     public string replayRender_beatmapNotFound => "The requested beatmap can't be found on any mirrors or on the osu! website. Maybe it's a local map?";
@@ -348,8 +352,6 @@ public sealed class English : ILocalization
     public string replayRender_onlyOsuStd => "Rendering is available only for osu!std";
     public string replayRender_errorWithReason => "Render failed.\n{}";
     public string replayRender_finishedWithLink => "Render completed.\n<a href=\"{}\">Video link</a>";
-    public string replayRender_skinDownload => "\n<a href=\"{}\">Download skin</a>";
-    public string replayRender_defaultSkin => "\nThe built-in default skin was used.";
     public string replayRender_cancelled => "Render was cancelled.";
     public string replayRender_beatmapLengthTooLong => "The map in this replay is too long. Try a map that lasts less than 30 minutes. The limit for the experimental renderer is 20 minutes. In 1080p the limits are half as long: 15 and 10 minutes.";
 
@@ -408,7 +410,7 @@ public sealed class English : ILocalization
     public string ai_failed => "oops, something froze on my end( try again a bit later";
     public string ai_inDevelopment => "The /ai command is still in development. Coming soon!";
     public string custom_usage =>
-        "Examples: /c markdown\n/c rich\n/c json\n/c ai text (or /ai text)\n/c kick (in reply to a message)";
+        "Examples:\n/c [command] [arguments]\n/c markdown\n/c rich\n/c json\n/c ai text (or /ai text)\n/c kick (in reply to a message)";
     public string custom_richFailed => "Telegram refused the rich message: <code>{}</code>";
     public string replayCard_caption =>
         "🎬 Replay by <a href=\"{}\"><b>{}</b></a>\n🗺 <a href=\"{}\">{}</a>\n\nTo make a video, reply to the file with /render";

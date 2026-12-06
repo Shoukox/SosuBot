@@ -17,6 +17,7 @@ public sealed class Russian : ILocalization
         "🗺 рассказывать о карте по ссылке и о реплее по .osr файлу\n" +
         "🎬 рендерить реплеи в видео\n" +
         "💬 вести топ игроков чата и присылать новые топ-скоры\n" +
+        "   и многое другое!\n" +
         "\n" +
         "Перед тем как начать, ответь на пару вопросов, чтобы я работал так, как тебе удобно.\n" +
         "\n" +
@@ -25,7 +26,7 @@ public sealed class Russian : ILocalization
     public string start_continue => "Продолжить ▶️";
 
     public string start_replyStyleQuestion =>
-        "<b>Вопрос 1 из 2.</b> Как мне отвечать на /user и /score: текстом или картинкой?\n" +
+        "<b>Вопрос 1 из 2.</b> Как мне отвечать на команды для отображения профилей, скоров из игры: текстом или картинкой?\n" +
         "\n" +
         "Слева — пример текстового ответа, справа — ответ картинкой. Поменять можно в любой момент, снова вызвав /start.";
 
@@ -139,24 +140,24 @@ public sealed class Russian : ILocalization
         "</pre>";
 
 
-    public string command_set_usage => "Примеры:\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
-    public string command_mode_usage => "Примеры:\n<b>/mode osu</b>\n<b>/mode mania</b>";
-    public string command_user_usage => "Примеры:\n<b>/user mrekk</b>\n<b>/user mrekk mode=mania</b>";
-    public string command_userPicture_usage => "Примеры:\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
-    public string command_userId_usage => "Пример: <b>/userid 12345678</b>";
-    public string command_userbest_usage => "Примеры:\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
+    public string command_set_usage => "Примеры:\n<b>/set [ник]</b>\n<b>/set mrekk</b>\n<b>/set Blue_Archive</b>";
+    public string command_mode_usage => "Примеры:\n<b>/mode [режим]</b>\n<b>/mode osu</b>\n<b>/mode mania</b>";
+    public string command_user_usage => "Примеры:\n<b>/user [ник] [mode=режим]</b>\n<b>/user mrekk</b>\n<b>/user mrekk mode=mania</b>";
+    public string command_userPicture_usage => "Примеры:\n<b>/userp [ник] [mode=режим]</b>\n<b>/userp mrekk</b>\n<b>/userp mrekk mode=mania</b>";
+    public string command_userId_usage => "Примеры:\n<b>/userid [id]</b>\n<b>/userid 12345678</b>";
+    public string command_userbest_usage => "Примеры:\n<b>/userbest [ник] [режим]</b>\n<b>/userbest mrekk</b>\n<b>/userbest mrekk mania</b>";
     public string userbest_title => "Лучшие скоры";
     public string lastBest_title => "Свежие лучшие скоры";
     public string last_title => "Последние игры";
     public string userbest_artist => "от {}";
     public string userbest_weighted => "засчитано {}%";
-    public string command_compare_usage => "Примеры:\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
-    public string command_score_usage => "Примеры:\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> ответом на сообщение со ссылкой на карту";
-    public string command_scorePicture_usage => "Примеры:\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> ответом на сообщение со ссылкой на карту";
-    public string command_exclude_usage => "Пример: <b>/exclude mrekk</b>";
-    public string command_include_usage => "Пример: <b>/include mrekk</b>";
-    public string command_lastPassed_usage => "Пример: <b>/lastpassed mrekk 5</b>";
-    public string command_lastBest_usage => "Пример: <b>/lastbest mrekk 5</b>";
+    public string command_compare_usage => "Примеры:\n<b>/compare [ник1] [ник2] [режим]</b>\n<b>/compare mrekk whitecat</b>\n<b>/compare - HateP - | whitecat</b>\n<b>/compare mrekk whitecat osu</b>";
+    public string command_score_usage => "Примеры:\n<b>/score [ссылка на карту] [ник]</b>\n<b>/score https://osu.ppy.sh/beatmaps/123456</b>\n<b>/score</b> ответом на сообщение со ссылкой на карту";
+    public string command_scorePicture_usage => "Примеры:\n<b>/scorep [ссылка на карту] [ник]</b>\n<b>/scorep https://osu.ppy.sh/beatmaps/123456</b>\n<b>/scorep</b> ответом на сообщение со ссылкой на карту";
+    public string command_exclude_usage => "Примеры:\n<b>/exclude [ник]</b>\n<b>/exclude mrekk</b>";
+    public string command_include_usage => "Примеры:\n<b>/include [ник]</b>\n<b>/include mrekk</b>";
+    public string command_lastPassed_usage => "Примеры:\n<b>/lastpassed [ник] [количество]</b>\n<b>/lastpassed mrekk 5</b>";
+    public string command_lastBest_usage => "Примеры:\n<b>/lastbest [ник] [количество]</b>\n<b>/lastbest mrekk 5</b>";
 
     public string randomBeatmap_noCachedBeatmaps => "В локальном хранилище не найдено карт режима <b>{}</b>.";
     public string randomBeatmap_usage => "/rnd [osu/mania/taiko/catch]";
@@ -289,13 +290,15 @@ public sealed class Russian : ILocalization
 
     public string calc_onlySupportsModeMaps => "Эта команда поддерживает только {} карты";
     public string calc_tooManyObjects => "В карте слишком много объектов.";
-    public string calc_invalidScoreStats => "Некорректная статистика скора";
-    public string calc_std_usage => "/calc x100 x50 xMiss [mods]\nПервые три параметра - цифры. Моды (HDDT) - опциональны";
-    public string calc_mania_usage => "/calc x300 x200 x100 x50 xMiss [mods]\nПервые параметры - цифры. Моды (HDDT) - опциональны";
-    public string calc_usage => "/calc x100 x50 xMiss [mods] для osu!std\n/calc x100 xMiss [mods] для osu!taiko\n/calc xMiss [mods] для osu!catch\n/calc x300 x200 x100 x50 xMiss [mods] для osu!mania\nТакже можно указать 99.90 или 98% вместо статистики";
+    public string calc_usage => "<b>Универсально:</b> /calc &lt;accuracy%&gt; [mods]\n" +
+                                "<b>osu!std:</b> /calc &lt;x100&gt; &lt;x50&gt; &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!taiko:</b> /calc &lt;x100&gt; &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!catch:</b> /calc &lt;xMiss&gt; [mods]\n" +
+                                "<b>osu!mania:</b> /calc &lt;x300&gt; &lt;x200&gt; &lt;x100&gt; &lt;x50&gt; &lt;xMiss&gt; [mods]\n" +
+                                "Например: /calc 99.5% +DTHD\n" +
+                                "или (В ответ на ссылку на std карту) /calc 0 0 5 +DTHD";
 
-    public string last_usage => "/last nickname count\n/last Shoukko 5";
-    public string last_unknownModsNoPp => "В скоре присутствуют неизвестные боту моды, расчет пп невозможен.";
+    public string last_usage => "/last [ник] [количество]\n/last Shoukko 5";
     public string last_tooManyObjectsLimitedInfo => "В карте слишком много объектов, доступная информация будет ограничена.";
     public string last_humanizerCulture => "ru-RU";
 
@@ -323,6 +326,7 @@ public sealed class Russian : ILocalization
     public string admin_countFormat => "{}: {}";
     public string admin_chatsSummary => "chats: {}/{}";
 
+    public string score_noRecords => $"{error_baseMessage}\n" + "Рекорды не найдены на карте {} для игрока {}";
     public string score_noLeaderboardNoOnlineScores => "Если на карте нет лидерборда, то онлайн скоров на ней нет ни у кого.";
     public string score_replayAvailable => "Чтобы отрендерить этот скор, отправьте /render в ответ на это сообщение.";
 
@@ -331,7 +335,7 @@ public sealed class Russian : ILocalization
     public string replayRender_noRenderers => "Нету ни одного доступного рендерера для рендера реплеев. Попробуй в другой раз";
     public string replayRender_scoreNotFound => "<a href=\"{}\">Скор</a> не найден";
     public string replayRender_scoreHasNoReplay => "<a href=\"{}\">Этот скор</a> не имеет реплея";
-    public string replayRender_usage => "Ответь /render на сообщение с .osr, ссылкой на скор или картой osu! для autoplay.\nТакже можно: /render auto +DTHD (моды указываются после команды).";
+    public string replayRender_usage => "Ответь /render на сообщение с .osr, ссылкой на скор или картой osu! для autoplay.\nТакже можно: /render auto +[моды], например /render auto +DTHD.";
     public string replayRender_invalidReplay => "Отправленный файл не является корректным osu! реплеем (.osr) или повреждён.";
     public string replayRender_skinNotFound => "Вероятно, твой выбранный скин не был найден на сервере - выбери другой.";
     public string replayRender_beatmapNotFound => "Указанная карта не найдена ни на зеркалах, ни на сайте osu!. Возможно, это локальная карта?";
@@ -348,8 +352,6 @@ public sealed class Russian : ILocalization
     public string replayRender_onlyOsuStd => "Рендер доступен только для osu!std";
     public string replayRender_errorWithReason => "Ошибка рендера.\n{}";
     public string replayRender_finishedWithLink => "Рендер завершен.\n<a href=\"{}\">Ссылка на видео</a>";
-    public string replayRender_skinDownload => "\n<a href=\"{}\">Скачать скин</a>";
-    public string replayRender_defaultSkin => "\nИспользуется встроенный скин.";
     public string replayRender_cancelled => "Рендер был отменен.";
     public string replayRender_beatmapLengthTooLong => "Карта в этом реплее длится слишком долго. Попробуй карту, которая длится менее 30 минут. Для экспериментального рендерера лимит — 20 минут. В 1080p лимиты вдвое меньше: 15 и 10 минут.";
 
@@ -408,7 +410,7 @@ public sealed class Russian : ILocalization
     public string ai_failed => "ой, у меня что-то зависло( напиши чуть позже";
     public string ai_inDevelopment => "Команда /ai ещё в разработке. Скоро будет доступна!";
     public string custom_usage =>
-        "Примеры: /c markdown\n/c rich\n/c json\n/c ai текст (или /ai текст)\n/c kick (ответом на сообщение)";
+        "Примеры:\n/c [команда] [аргументы]\n/c markdown\n/c rich\n/c json\n/c ai текст (или /ai текст)\n/c kick (ответом на сообщение)";
     public string custom_richFailed => "Telegram не принял rich-сообщение: <code>{}</code>";
     public string replayCard_caption =>
         "🎬 Реплей игрока <a href=\"{}\"><b>{}</b></a>\n🗺 <a href=\"{}\">{}</a>\n\nЧтобы сделать видео, ответь на файл командой /render";

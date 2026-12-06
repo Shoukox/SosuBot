@@ -48,11 +48,12 @@ public sealed class ScoreListPictureTests
     [Fact]
     public void ARowSaysWhatTheWebsiteSays()
     {
-        ScoreListCardData card = ScoreListCardService.BestPageData(new Deutsch(), [Score(Mod("NC"), Mod("CL"))],
+        ScoreListCardData card = ScoreListCardService.BestPageData(new Deutsch(), [(Score(Mod("NC"), Mod("CL")), 1)],
             Playmode.Osu, 200, Now);
         ScoreListRow row = Assert.Single(card.Rows);
 
         Assert.Equal(("Beste Performance", 200), (card.Title, card.Count));
+        Assert.Equal(1, row.Number);
         Assert.Equal("S", row.Rank);
         Assert.Equal("Poison (Nightcore & Cut Ver.)", row.Title);
         Assert.Equal("von Groove Coverage", row.Artist);
@@ -105,7 +106,8 @@ public sealed class ScoreListPictureTests
     public void AListIsTheSameSizeAsTheCardOfOneScore(int scores)
     {
         ScoreListCardData card = ScoreListCardService.BestPageData(new Russian(),
-            Enumerable.Repeat(Score(Mod("HD"), Mod("DT", """{"speed_change":1.2}"""), Mod("ZZ")), scores).ToArray(),
+            Enumerable.Range(1, scores).Select(number =>
+                (Score(Mod("HD"), Mod("DT", """{"speed_change":1.2}"""), Mod("ZZ")), number + 195)),
             Playmode.Osu, null, Now);
         using MemoryStream png = new ScoreListCardGenerator().Generate(card);
         using Image<Rgba32> image = Image.Load<Rgba32>(png);
@@ -120,8 +122,8 @@ public sealed class ScoreListPictureTests
             new[] { Score(), Score() }.Select(UserBestPages.Numbered(1)));
 
         Assert.Contains("a&lt;b", caption);
-        Assert.Contains("/scores/42\">6</a> | ", caption);
-        Assert.Contains("/scores/42\">7</a>", caption);
+        Assert.Contains("/scores/42\">score6</a> | ", caption);
+        Assert.Contains("/scores/42\">score7</a>", caption);
     }
 
     [Fact]
@@ -130,7 +132,8 @@ public sealed class ScoreListPictureTests
         ScoreListCardData card = ScoreListCardService.LatestBestData(new English(), [(Score(), 17)], Playmode.Osu, Now);
 
         Assert.Equal("Latest Best Performance", card.Title);
-        Assert.Equal("15 months ago | #17", Assert.Single(card.Rows).When);
+        ScoreListRow row = Assert.Single(card.Rows);
+        Assert.Equal((17, "15 months ago"), (row.Number, row.When));
     }
 
     [Fact]
@@ -144,10 +147,10 @@ public sealed class ScoreListPictureTests
             { Outcome = PlayEvaluationOutcome.Evaluated, Pp = 210.4, IfFcPp = 305.6, MaxCombo = 1262 };
 
         ScoreListRow row = ScoreListCardService.RecentRow(new English(),
-            new RecentPlay(score, new BeatmapExtended { Version = "Insane" }, Playmode.Osu, score.Beatmapset),
+            new RecentPlay(score, new BeatmapExtended { Version = "Insane" }, Playmode.Osu, score.Beatmapset), 3,
             evaluation, null, Now);
 
-        Assert.Equal("F", row.Rank);
+        Assert.Equal((3, "F"), (row.Number, row.Rank));
         Assert.Equal(("412x/1262x", "900/20/1/3"), (row.Side, row.Detail));
         Assert.Equal((210.4, 305.6), (row.Pp, row.FullComboPp));
     }

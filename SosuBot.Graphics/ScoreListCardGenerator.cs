@@ -35,6 +35,9 @@ public sealed class ScoreListCardGenerator
     private const float TextX = 146, ModsRight = 808, AccuracyX = 830, SideX = 964;
     private const float ModHeight = 46, ModsMaximumWidth = 330;
 
+    /// <summary>How far the grade and the beatmap move right when the rows have numbers («#200» at most).</summary>
+    private const float NumberColumn = 72;
+
     /// <summary>Width of a mod icon by its height.</summary>
     private const float ModAspect = 1.42f;
 
@@ -67,8 +70,9 @@ public sealed class ScoreListCardGenerator
             int count = Math.Max(data.Rows.Count, 1);
             int rowHeight = Math.Min((available + RowGap) / count - RowGap, MaximumRowHeight) / 2 * 2;
             int top = HeaderHeight + (available - count * (rowHeight + RowGap) + RowGap) / 4 * 2;
+            float indent = data.Rows.Any(row => row.Number is not null) ? NumberColumn : 0;
             for (var i = 0; i < data.Rows.Count; i++)
-                DrawRow(context, data.Rows[i], top + i * (rowHeight + RowGap), rowHeight);
+                DrawRow(context, data.Rows[i], top + i * (rowHeight + RowGap), rowHeight, indent);
         });
 
         MemoryStream output = new();
@@ -93,15 +97,17 @@ public sealed class ScoreListCardGenerator
         DrawText(context, text, font, Muted, x + 22, center, VerticalAlignment.Center);
     }
 
-    private void DrawRow(IImageProcessingContext context, ScoreListRow row, int y, int height)
+    private void DrawRow(IImageProcessingContext context, ScoreListRow row, int y, int height, float indent)
     {
         DrawRowBackground(context, row, y, height);
 
         float size = Math.Min(height / FullSizeRowHeight, 1);
         float center = y + height / 2f, upper = center - 18 * size, lower = center + 22 * size;
-        DrawRankBadge(context, row.Rank, BadgeX, center, size);
+        // A smaller badge stays in the middle of its column; the number keeps close to it.
+        DrawNumber(context, row, BadgeX + indent + BadgeWidth * (1 - size) / 2 - 12 * size, center, size);
+        DrawRankBadge(context, row.Rank, BadgeX + indent, center, size);
         float modsLeft = DrawMods(context, row.Mods, center, ModHeight * size);
-        DrawBeatmap(context, row, upper, lower, modsLeft - 18 - TextX, size);
+        DrawBeatmap(context, row, TextX + indent, upper, lower, modsLeft - 18 - TextX - indent, size);
 
         Font statFont = _extraBold.CreateFont(28 * size);
         DrawText(context, $"{Accuracy(row.AccuracyPercent)}%", statFont, Yellow, AccuracyX, upper, VerticalAlignment.Center);
@@ -110,6 +116,18 @@ public sealed class ScoreListCardGenerator
         DrawText(context, row.Detail, Fit(row.Detail, _bold, 23 * size, 13, PpPanelX - AccuracyX - 8), Color.White,
             AccuracyX, lower, VerticalAlignment.Center);
         DrawPp(context, row, center, upper, lower, size);
+    }
+
+    /// <summary>«#1», ending at <paramref name="right" />, left of the grade.</summary>
+    private void DrawNumber(IImageProcessingContext context, ScoreListRow row, float right, float center, float size)
+    {
+        if (row.Number is not { } number)
+            return;
+
+        string text = $"#{number}";
+        Font font = Fit(text, _extraBold, 26 * size, 12, right - BadgeX);
+        DrawText(context, text, font, row.Background is null ? Muted : SoftText, right - Measure(text, font).Width,
+            center, VerticalAlignment.Center);
     }
 
     private void DrawPp(IImageProcessingContext context, ScoreListRow row, float center, float upper, float lower,
@@ -173,24 +191,24 @@ public sealed class ScoreListCardGenerator
     }
 
     /// <summary>«Title by Artist» over «Difficulty  when»: the artist and the difficulty are cut first.</summary>
-    private void DrawBeatmap(IImageProcessingContext context, ScoreListRow row, float upper, float lower, float width,
-        float size)
+    private void DrawBeatmap(IImageProcessingContext context, ScoreListRow row, float left, float upper, float lower,
+        float width, float size)
     {
         Font titleFont = _extraBold.CreateFont(25 * size), artistFont = _bold.CreateFont(20 * size);
         string title = Ellipsize(row.Title, titleFont, width);
-        float titleWidth = DrawText(context, title, titleFont, Color.White, TextX, upper, VerticalAlignment.Center) + 9;
+        float titleWidth = DrawText(context, title, titleFont, Color.White, left, upper, VerticalAlignment.Center) + 9;
         if (width - titleWidth > 70)
         {
             DrawText(context, Ellipsize(row.Artist, artistFont, width - titleWidth), artistFont, Color.White,
-                TextX + titleWidth, OnBaselineOf(upper, 25 * size, 20 * size), VerticalAlignment.Center);
+                left + titleWidth, OnBaselineOf(upper, 25 * size, 20 * size), VerticalAlignment.Center);
         }
 
         const float gap = 22;
         Font font = _bold.CreateFont(23 * size);
         float whenWidth = Measure(row.When, font).Width;
         string difficulty = Ellipsize(row.Difficulty, font, Math.Max(width - whenWidth - gap, 60));
-        float difficultyWidth = DrawText(context, difficulty, font, DarkYellow, TextX, lower, VerticalAlignment.Center);
-        DrawText(context, row.When, font, row.Background is null ? Muted : SoftText, TextX + difficultyWidth + gap, lower, VerticalAlignment.Center);
+        float difficultyWidth = DrawText(context, difficulty, font, DarkYellow, left, lower, VerticalAlignment.Center);
+        DrawText(context, row.When, font, row.Background is null ? Muted : SoftText, left + difficultyWidth + gap, lower, VerticalAlignment.Center);
     }
 
     /// <summary>The mods, ending at <see cref="ModsRight" />; returns where they start.</summary>

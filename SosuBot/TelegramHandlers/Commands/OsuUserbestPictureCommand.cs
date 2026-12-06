@@ -24,9 +24,10 @@ public sealed class OsuUserbestPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper 
     protected override async Task SendAsync(ILocalization language, UserExtend player, Playmode mode, Score[] scores,
         InlineKeyboardMarkup keyboard)
     {
-        await using MemoryStream picture = cards.BestPage(language, scores, mode, player.ScoresBestCount);
+        (Score Score, int Number)[] numbered = scores.Select(UserBestPages.Numbered(0)).ToArray();
+        await using MemoryStream picture = cards.BestPage(language, numbered, mode, player.ScoresBestCount);
         await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "userbest.png"),
-            ScoreListCardService.Caption(player.Id!.Value, player.Username!, mode, scores.Select(UserBestPages.Numbered(0))),
+            ScoreListCardService.Caption(player.Id!.Value, player.Username!, mode, numbered),
             keyboard);
     }
 }

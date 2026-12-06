@@ -67,6 +67,7 @@ public sealed class ReplayRenderCommand(ReplayRenderPreparationService preparati
                 $"telegram-user:{Context.Update.From!.Id}",
                 preparedReplay.IsRulesetNotStd,
                 Context.CancellationToken);
+            
             if (!render.Succeeded)
                 return;
 

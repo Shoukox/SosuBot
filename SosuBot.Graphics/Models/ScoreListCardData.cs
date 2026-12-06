@@ -15,6 +15,12 @@ public sealed class ScoreListCardData
 /// <summary>One score of the list.</summary>
 public sealed class ScoreListRow
 {
+    /// <summary>
+    /// The score's number, drawn as «#1» left of the grade: the same number the caption links the score by. When no
+    /// row of the list has one, the list has no column for it.
+    /// </summary>
+    public int? Number { get; init; }
+
     /// <summary>XH, X, SH, S, A, B, C, D or F, as the osu! API writes it.</summary>
     public required string Rank { get; init; }
 
