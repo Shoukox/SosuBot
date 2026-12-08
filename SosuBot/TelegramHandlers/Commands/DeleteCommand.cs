@@ -16,13 +16,9 @@ public sealed class DeleteCommand(BotContext database) : CommandBase<Message>
 
     public override async Task ExecuteAsync()
     {
-        ILocalization language = Context.GetLocalization();
         OsuUser? osuUserInDatabase = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
-        if (osuUserInDatabase is null || !osuUserInDatabase.IsAdmin)
-        {
-            await Context.Reply.SendAsync(language.admin_accessDenied);
+        if (osuUserInDatabase is not { IsAdmin: true })
             return;
-        }
 
         if (Context.Update.ReplyToMessage != null)
             await Context.BotClient.DeleteMessage(Context.Update.ReplyToMessage.Chat.Id,

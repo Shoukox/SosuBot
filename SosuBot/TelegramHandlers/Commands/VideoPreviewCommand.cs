@@ -8,6 +8,8 @@ using SosuBot.Services;
 using SosuBot.Services.Synchronization;
 using SosuBot.TelegramHandlers.Abstract;
 using System.Globalization;
+using SosuBot.Database;
+using SosuBot.Database.Models;
 using Telegram.Bot;
 using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types;
@@ -15,7 +17,7 @@ using Telegram.Bot.Types;
 namespace SosuBot.TelegramHandlers.Commands;
 
 public sealed class VideoPreviewCommand(
-    VideoPreviewService previewService) : CommandBase<Message>
+    VideoPreviewService previewService, BotContext database) : CommandBase<Message>
 {
     public static readonly string[] Commands = ["/videopreview"];
     public static readonly string Description = "превью видео для osu! score";
@@ -24,6 +26,10 @@ public sealed class VideoPreviewCommand(
     public override async Task ExecuteAsync()
     {
         ILocalization language = Context.GetLocalization();
+        
+        OsuUser? osuUser = await database.OsuUsers.FindAsync(Context.Update.From!.Id);
+        if (osuUser is not { IsAdmin: true })
+            return;
 
         string? rawText = ExtractPreviewText(Context.Update.Text);
         if (rawText is null)
