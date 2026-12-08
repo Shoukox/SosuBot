@@ -37,6 +37,7 @@
         <ProjectReference Include="..\SosuBot.Localization\SosuBot.Localization.csproj" />
         <ProjectReference Include="..\SosuBot.PerformanceCalculator\SosuBot.PerformanceCalculator.csproj" />
         <ProjectReference Include="..\SosuBot.Shared\SosuBot.Shared.csproj" />
+        <ProjectReference Include="..\SosuBot.YouTube\SosuBot.YouTube.csproj" />
     </ItemGroup>
 
     <ItemGroup>

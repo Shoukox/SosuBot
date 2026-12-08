@@ -29,7 +29,7 @@ public sealed class OsuLastBestPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper 
             return;
         }
 
-        await using MemoryStream picture = cards.LatestBest(language, scores, mode);
+        await using MemoryStream picture = await cards.LatestBestAsync(language, scores, mode, Context.CancellationToken);
         await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "lastbest.png"),
             ScoreListCardService.Caption(player.Id!.Value, player.Username!, mode, scores));
     }

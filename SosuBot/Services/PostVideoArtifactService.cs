@@ -23,6 +23,13 @@ public sealed class PostVideoArtifactService(
     VideoPreviewService videoPreviewService,
     ILogger<PostVideoArtifactService> logger)
 {
+    public const string VideoFileName = "video.mp4", TitleFileName = "title.txt",
+        DescriptionFileName = "description.txt", PreviewFileName = "preview.png";
+
+    /// <summary>Where /postvideo keeps the video of a score and everything made for it.</summary>
+    public static string DirectoryOf(long scoreId) => Path.Combine(AppContext.BaseDirectory, "videos", "postvideo",
+        scoreId.ToString(CultureInfo.InvariantCulture));
+
     public async Task<PostVideoArtifacts> GenerateAsync(
         long scoreId,
         Score score,
@@ -90,8 +97,8 @@ public sealed class PostVideoArtifactService(
             starRating,
             skinName);
 
-        string titlePath = Path.Combine(outputDirectory, "title.txt");
-        string descriptionPath = Path.Combine(outputDirectory, "description.txt");
+        string titlePath = Path.Combine(outputDirectory, TitleFileName);
+        string descriptionPath = Path.Combine(outputDirectory, DescriptionFileName);
         await File.WriteAllTextAsync(titlePath, title, cancellationToken);
         await File.WriteAllTextAsync(descriptionPath, description, cancellationToken);
 
@@ -106,7 +113,7 @@ public sealed class PostVideoArtifactService(
                 cancellationToken);
             if (preview.Image is not null)
             {
-                previewPath = Path.Combine(outputDirectory, "preview.png");
+                previewPath = Path.Combine(outputDirectory, PreviewFileName);
                 await File.WriteAllBytesAsync(previewPath, preview.Image, cancellationToken);
             }
             else

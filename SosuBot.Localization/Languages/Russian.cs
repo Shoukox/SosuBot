@@ -358,6 +358,18 @@ public sealed class Russian : ILocalization
     public string replayRender_beatmapLengthTooLong => "Карта в этом реплее длится слишком долго. Попробуй карту, которая длится менее 30 минут. Для экспериментального рендерера лимит — 20 минут. В 1080p лимиты вдвое меньше: 15 и 10 минут.";
 
     public string postVideo_usage => "Используй /postvideo со ссылкой на скор osu! или ответь этой командой на сообщение со ссылкой на скор.";
+    public string postVideo_youtubeQuestion => "Вы хотите загрузить видео в канал {}?";
+    public string postVideo_youtubeUpload => "Загрузить";
+    public string postVideo_youtubeNo => "Нет";
+    public string postVideo_youtubeDeclined => "Видео не загружено на YouTube.";
+    public string postVideo_youtubeUploading => "Загружаю видео на YouTube…";
+    public string postVideo_youtubeUploaded => "Видео загружено: {}";
+    public string postVideo_youtubeThumbnailFailed => "Обложку YouTube не принял: {}";
+    public string postVideo_youtubeAlreadyUploaded => "Это видео уже загружено: {}";
+    public string postVideo_youtubeInProgress => "Это видео уже загружается.";
+    public string postVideo_youtubeFilesMissing => "Файлы этого видео не найдены. Сделай /postvideo заново.";
+    public string postVideo_youtubeNotConfigured => "YouTube не настроен: заполни YouTubeConfiguration в appsettings.json.";
+    public string postVideo_youtubeFailed => "Не удалось загрузить видео на YouTube: {}";
 
     public string text_songPreviewButton => "Song preview";
     public string text_tooManyObjectsNoPp => "В карте слишком много объектов, пп расчет не будет проведен.";

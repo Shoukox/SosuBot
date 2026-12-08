@@ -121,7 +121,7 @@ public class ScoreHelper(CachingHelper cachingHelper)
             BeatmapsetExtended? beatmapsetExtended = await cachingHelper.GetOrCacheBeatmapset(beatmap!.BeatmapsetId!.Value, osuApi);
 
             topMostPlayedBeatmaps +=
-                $"{count + 1}. (<b>{ScoreFormat.Stars(beatmap!.DifficultyRating)}⭐️</b>) <a href=\"https://osu.ppy.sh/beatmaps/{beatmap.Id}\">{beatmapsetExtended!.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a> — <b>{us.Count()} {language.daily_stats_count_scores}</b>\n";
+                $"{count + 1}. (<b>{ScoreFormat.Stars(beatmap!.DifficultyRating)}⭐️</b>) <a href=\"{OsuConstants.BaseBeatmapUrl}{beatmap.Id}\">{beatmapsetExtended!.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a> — <b>{us.Count()} {language.daily_stats_count_scores}</b>\n";
             count += 1;
         }
 

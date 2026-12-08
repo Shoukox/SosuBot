@@ -17,7 +17,10 @@ public sealed class ScoreCardData
     /// <summary>The star rating with the score's mods, in the top right corner.</summary>
     public double? StarRating { get; init; }
 
-    /// <summary>How much of the beatmap a failed score got through, 0–100, under the stars; <c>null</c> hides it.</summary>
+    /// <summary>The beatmap's status (ranked, loved …, as the osu! API writes it) under the stars; empty hides it.</summary>
+    public string Status { get; init; } = "";
+
+    /// <summary>How much of the beatmap a failed score got through, 0–100, under the stars and the status; <c>null</c> hides it.</summary>
     public double? CompletionPercent { get; init; }
 
     /// <summary>XH, X, SH, S, A, B, C, D or F, as the osu! API writes it.</summary>

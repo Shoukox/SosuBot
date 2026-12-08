@@ -9,13 +9,13 @@ using SosuBot.Helpers.OutputText;
 namespace SosuBot.Services;
 
 /// <summary>Draws the /userp picture of a player, for the command and for its mode buttons.</summary>
-public sealed class UserProfileCardService(OsuProfileImageService images, UserProfileCardGenerator generator)
+public sealed class UserProfileCardService(CachingHelper cachingHelper, UserProfileCardGenerator generator)
 {
     public async Task<MemoryStream> GenerateAsync(UserExtend user, Playmode playmode,
         UserProfileDifferenceTexts differences, CancellationToken cancellationToken)
     {
-        Task<byte[]?> avatar = images.DownloadAvatarAsync(user, cancellationToken);
-        Task<byte[]?> banner = images.DownloadBannerAsync(user, cancellationToken);
+        Task<byte[]?> avatar = cachingHelper.GetOrCacheAvatar(user, cancellationToken);
+        Task<byte[]?> banner = cachingHelper.GetOrCacheBanner(user, cancellationToken);
         return generator.Generate(ToCardData(user, playmode, differences, await avatar, await banner));
     }
 

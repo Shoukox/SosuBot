@@ -67,7 +67,9 @@ public sealed class CardPreviews
                 : "Nhelv",
             Artist = "Silentroom", Difficulty = "iniquitatem", When = $"{i} days ago",
             Mods = i == 2 ? TestMods.Badges("HD", "DT:1.2") : TestMods.Badges("HD", "DT"), AccuracyPercent = 99.1 - i,
-            Side = "1204x", Detail = "2032/98/1/0", Pp = 600 - i * 37.5, FullComboPp = 640 - i * 30, Background = art
+            Side = "1204x", Detail = "2032/98/1/0", Pp = 600 - i * 37.5, FullComboPp = 640 - i * 30, Background = art,
+            StarRating = new[] { 7.03, 10.24, 4.5, 6.66, 2.1 }[i - 1],
+            Status = new[] { "ranked", "graveyard", "loved", "qualified", "pending" }[i - 1]
         }).ToArray();
         Save("userbest", () => list.Generate(new ScoreListCardData { Title = "Best performance", Count = 5, Rows = rows }));
         Save("last-list", () => list.Generate(new ScoreListCardData { Title = "Recent scores", Rows = rows[..3] }));
@@ -102,7 +104,7 @@ public sealed class CardPreviews
             BackgroundImage = art, AvatarImage = art, CountryCode = "UZ", CountryRank = 12, IsFullCombo = false,
             Misses = 1, PerformancePoints = 534.33, Combo = 2693, AccuracyPercent = 97.12, StarRating = 7.03,
             Bpm = 174.6, Mods = ["HD", "DT"]
-        }, new ScorePreviewText([new ScorePreviewTextRun("FIRST HDDT PASS", "#FFFFFF", 0.25f)])));
+        }, new ScorePreviewText([new ScorePreviewTextRun("7.03 ⭐ Shoukko | Первый HDDT пасс", "#FFFFFF", 0.25f)])));
 
         // The /start question about the reply style.
         Save("start-reply-style", () => new ReplyStyleExamplesGenerator().Generate(art, art, "Текст", "Картинки"));
@@ -116,6 +118,7 @@ public sealed class CardPreviews
         Title = title,
         Version = "iniquitatem",
         StarRating = 7.03,
+        Status = "loved",
         CompletionPercent = completion,
         Rank = rank,
         Mods = TestMods.Badges("HD", "DT:1.2"),

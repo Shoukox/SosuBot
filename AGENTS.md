@@ -11,6 +11,7 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 | `SosuBot.ScoresObserver` | Отдельный процесс. Опрашивает osu! API и пишет события и доставки в PostgreSQL. Telegram не использует. |
 | `SosuBot.Database` | `BotContext` (EF Core + Npgsql), модели, **все миграции**, `Modes` (разбор и названия режима). Используется обоими процессами. |
 | `SosuBot.Shared` | Код, который бот и observer обязаны выполнять одинаково: скоры дня (`DailyScores`), ташкентское время (`TashkentTime`), рейтинг страны и кэш её игроков, ретраи (`Http/PollyPolicies`), лимитер запросов, логгер консоли, сервер метрик, ошибки osu! API. Dockerfile обоих процессов копируют его `.csproj` перед `restore`. |
+| `SosuBot.YouTube` | Загрузка видео на YouTube (Data API v3 по refresh token, без Google SDK) для `/postvideo`. Dockerfile бота копирует его `.csproj` перед `restore`. |
 | `SosuBot.Localization` | `ILocalization` и реализации `Russian` / `English` / `Deutsch`. |
 | `SosuBot.Graphics` | Генерация картинок (ImageSharp): `/osucard`, превью видео. |
 | `SosuBot.PerformanceCalculator` | **Git-сабмодуль** (отдельный репозиторий). Расчёт PP: официальные rulesets `ppy.osu.*` и нативная обёртка над rosu-pp на Rust. |
@@ -82,10 +83,15 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
   отвечает на ссылки (`ReplyStyleOfAsync`): карта — `BeatmapCardGenerator` (шапка общая с карточкой реплея), скор —
   карточка `/scorep`, профиль — картинка `/userp` с кнопками режимов. Подпись карточки скора одна: `ScoreCardService.Caption`.
 - Картинки-списки `/userbest`, `/lb` и `/last N` рисуют `ScoreListCardService` и `ScoreListCardGenerator` по образцу
-  Best Performance сайта: размер один (1920x1080, как у карточки скора), строки делят его между собой; цвета и сетка из osu-web, pp целые (`ScoreFormat.WholePp`), время в единицах сайта
-  (`LocalizationMessageHelper.WebsiteTimeAgo`), моды и ранги — как в osu!lazer (`LazerIcons`, см. «Показ скора»). У `/last N` за
-  каждой строкой затемнённая обложка карты. Подпись под списком — `ScoreListCardService.Caption`. Кнопки `/userbest` те
-  же, что у текста: `OsuUserBestCallback` рисует картинку, если сообщение под кнопкой — фото.
+  Best Performance сайта: размер один (2166x1080: высота как у карточки скора, ширина следует из колонок, см. `InfoWidth`), строки
+  делят его между собой; цвета и сетка из osu-web, pp целые (`ScoreFormat.WholePp`), время в единицах сайта
+  (`LocalizationMessageHelper.WebsiteTimeAgo`), моды и ранги — как в osu!lazer (`LazerIcons`, см. «Показ скора»). Слева
+  от pp — звёзды с модами над статусом карты (`LazerIcons.DrawStars`/`DrawStatus`). За каждой строкой `/last N`,
+  `/userbest` и `/lastbest` затемнённая обложка карты. Звёзды лучших скоров `ScoreListCardService` берёт с сайта
+  (`OsuStarRatings`), если моды могут их изменить. Подпись под списком — `ScoreListCardService.Caption`. Кнопки
+  `/userbest` те же, что у текста: `OsuUserBestCallback` рисует картинку, если сообщение под кнопкой — фото.
+- Карточка скора справа сверху показывает звёзды, под ними статус карты, а у F ещё completion. Подпись карточки `/last`
+  пишет режим после ника, как текст `/last`.
 - Картинка каждой команды всегда одного размера: он задан константами генератора и не зависит от фона карты или числа
   скоров. Фон другой формы обрезается.
 - Картиночный вариант переопределяет отправку команды (`SendAsync`, `SendPictureAsync`). Не передавай рисующий сервис
@@ -163,7 +169,12 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 - Лимиты рендера задаёт только `Services/RenderLimits`: сколько из 10 рендеров в час он тратит, допустимая длина и
   время ожидания. Рендер выше 720p тяжёлый: считается за два, длина вдвое меньше. Время ожидания не должно быть больше таймаута
   процесса в ClientRenderer (2000 с). Сколько тратит вызов, команда говорит в `GetRateLimitCostAsync`.
-- `/postvideo` — скрытая команда админов без лимита частоты: рендерит 2560x1440, длина как у обычного рендера.
+- `/postvideo` — скрытая команда админов без лимита частоты: рендерит 2560x1440, длина как у обычного рендера. Всё
+  сделанное лежит в `PostVideoArtifactService.DirectoryOf(scoreId)`. Если заполнен `YouTubeConfiguration`, после
+  артефактов бот спрашивает, загрузить ли видео в канал; кнопки (`PostVideoUploadCallback`, данные `ytupload <id> yes|no`)
+  работают только у админов. `PostVideoUploadService` грузит `video.mp4` с `title.txt`, `description.txt` и превью как
+  обложкой (JPEG до 2 МБ, `Thumbnails`), ссылку пишет в `youtube.txt` и второй раз то же видео не грузит. Настройка
+  ключей — в README.
 - `OsuUser.RenderSettings` — всегда настройки активного пресета. `RenderPresets` хранит только остальные, переключает
   `OsuUser.SwitchRenderPreset`.
 - Список скинов строит `Services/RenderSkinList`: выбранный, свои (`OsuUser.UploadedSkins`, их пишет `/setskin`),
@@ -241,8 +252,12 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
   422 означает «osu! не умеет оценить эти моды».
 - **Профиль** — текст `UserProfileText.Of`; изменение с прошлого раза и новый снимок — только
   `UserHelper.CompareWithLastViewAsync` (по id osu!), при любом показе профиля: текст, картинка, виджет, кнопка, ссылка.
-- **Картинки osu!** — `OsuProfileImageService` (аватар, баннер, обложка `DownloadBeatmapCoverAsync`, фон
-  `DownloadBeatmapBackgroundAsync`); URL обложек строит `OsuConstants.BeatmapCover`.
+- **Картинки osu! и скоры по id** — только через `CachingHelper` (HybridCache в Redis): `GetOrCacheBeatmapCover`,
+  `GetOrCacheBeatmapBackground`, `GetOrCacheAvatar`, `GetOrCacheBanner`, `GetOrCacheScore`. Скачивает их
+  `OsuProfileImageService`, напрямую его зовёт только `CachingHelper` (и флаг страны в превью видео). Неудачная загрузка
+  не кешируется. Обложку в ответ на ссылку или `/lc` бот отправляет байтами, а не ссылкой. Лимит записи кеша —
+  `CachingHelper.MaximumImageBytes` (`HybridCacheOptions.MaximumPayloadBytes`). URL обложек строит
+  `OsuConstants.BeatmapCover`, ссылки на osu! — константы `OsuConstants`.
 - **Telegram** — присланный файл скачивает `DownloadDocumentAsync`; повторный клик по кнопке («message is not
   modified») обрабатывает `UpdateHandler` для всех callback'ов, сами callback'и 400 не ловят.
 
@@ -327,7 +342,9 @@ Redis 7.4, Prometheus и Grafana. Бот ходит в Telegram через со�
   Nunito (`Fonts/Nunito`, SIL OFL, `OFL.txt` лежит рядом). На нём сделаны карточка реплея (`ReplayCardGenerator`,
   ответ на присланный `.osr`), `/userp` (`UserProfileCardGenerator`) и `/scorep` (`ScoreCardGenerator`). Полоса скора и
   ряды статистики общие (`ScoreStatsPainter`). SixLabors.Fonts не умеет вариативные шрифты, поэтому нужны статические
-  TTF.
+  TTF. Превью видео нарисовано Quicksand, а недостающие символы берёт из `CardFonts.Fallbacks`: кириллицу из Nunito,
+  символы (★, стрелки) из `Fonts/NotoSansSymbols2` (урезан до блоков символов, OFL). Меряй текст с теми же fallback
+  (`Font.Options()`), иначе ширина посчитается по квадратикам. ⭐ на превью рисуется как ★.
 - **Множители скора модов.** В `ppy.osu.Game` 2026.x у каждого мода `Mod.ScoreMultiplier` равен 1. Настоящий
   множитель считает `ruleset.CreateScoreMultiplierCalculator(new ScoreMultiplierContext(difficulty, scoreInfo))
   .CalculateFor(mods)`, и он зависит от рулсета и сложности карты (пример — `PlayEvaluator.MaxStandardisedScore`).

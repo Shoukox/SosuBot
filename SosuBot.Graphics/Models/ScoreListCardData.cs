@@ -43,6 +43,12 @@ public sealed class ScoreListRow
     /// <summary>Under the accuracy: «weighted 95%», or the hits.</summary>
     public string Detail { get; init; } = "";
 
+    /// <summary>The beatmap's star rating with the score's mods, left of the pp.</summary>
+    public double? StarRating { get; init; }
+
+    /// <summary>The beatmap's status (ranked, loved …, as the osu! API writes it) under the star rating.</summary>
+    public string Status { get; init; } = "";
+
     public double? Pp { get; init; }
 
     /// <summary>The pp with a full combo, under <see cref="Pp" />.</summary>

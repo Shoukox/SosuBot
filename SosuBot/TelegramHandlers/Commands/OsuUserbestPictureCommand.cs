@@ -25,7 +25,8 @@ public sealed class OsuUserbestPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper 
         InlineKeyboardMarkup keyboard)
     {
         (Score Score, int Number)[] numbered = scores.Select(UserBestPages.Numbered(0)).ToArray();
-        await using MemoryStream picture = cards.BestPage(language, numbered, mode, player.ScoresBestCount);
+        await using MemoryStream picture = await cards.BestPageAsync(language, numbered, mode, player.ScoresBestCount,
+            Context.CancellationToken);
         await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "userbest.png"),
             ScoreListCardService.Caption(player.Id!.Value, player.Username!, mode, numbered),
             keyboard);

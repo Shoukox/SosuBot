@@ -163,7 +163,7 @@ public class UpdateHandler(
 
             var errorText =
                 $"Произошла ошибка.\n" +
-                $"Пожалуйста, сообщите о ней <a href=\"tg://user?id={admin.TelegramId}\">создателю</a> (@Shoukkoo)";
+                $"Пожалуйста, сообщите о ней {TelegramHelper.GetUserUrlWrappedInString(admin.TelegramId, "создателю")} (@Shoukkoo)";
             await ReplyWithErrorAsync(botClient, msg, errorText);
         }
         // if a callback query

@@ -92,7 +92,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (OsuHelper.ParseOsuScoreLink(Context.Update.GetAllLinks(), out long? scoreId) == null) return;
         if (!await IsAllowedAsync()) return;
 
-        Score? score = await osuApiV2.Scores.GetScore(scoreId!.Value);
+        Score? score = await cachingHelper.GetOrCacheScore(scoreId!.Value, osuApiV2);
         if (score == null) return;
 
         BeatmapExtended? beatmap = await cachingHelper.GetOrCacheBeatmap(score.BeatmapId!.Value, osuApiV2);
@@ -262,13 +262,16 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (beatmapContainsTooManyHitObjects)
             textToSend += $"\n{language.text_tooManyObjectsNoPp}";
 
-        InputFile cover = await cachingHelper.GetOrCacheBeatmapsetCover(beatmapset.Id!.Value);
-
+        byte[]? cover = await cachingHelper.GetOrCacheBeatmapCover(beatmapset.Id!.Value, Context.CancellationToken);
         try
         {
-            await Context.Update.ReplyPhotoAsync(Context.BotClient, cover, textToSend, replyMarkup: ik);
+            if (cover is null)
+                await Context.Update.ReplyAsync(Context.BotClient, textToSend, replyMarkup: ik);
+            else
+                await Context.Update.ReplyPhotoAsync(Context.BotClient,
+                    new InputFileStream(new MemoryStream(cover), "cover.jpg"), textToSend, replyMarkup: ik);
         }
-        catch
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await Context.Update.ReplyAsync(Context.BotClient, textToSend, replyMarkup: ik);
         }

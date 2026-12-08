@@ -27,7 +27,6 @@ public sealed class ReplayCardService(
     BanchoApiV2 osuApi,
     CachingHelper cachingHelper,
     PlayEvaluator evaluator,
-    OsuProfileImageService imageService,
     ReplayCardGenerator generator,
     ILogger<ReplayCardService> logger)
 {
@@ -71,9 +70,9 @@ public sealed class ReplayCardService(
             : null;
         string title = $"{beatmapset?.Artist} - {beatmapset?.Title} [{beatmap.Version}]";
         string caption = language.replayCard_caption.Fill([
-            $"https://osu.ppy.sh/users/{Uri.EscapeDataString(replay.PlayerName ?? "")}",
+            $"{OsuConstants.BaseUsersUrl}{Uri.EscapeDataString(replay.PlayerName ?? "")}",
             Escape(replay.PlayerName),
-            $"https://osu.ppy.sh/b/{beatmapId}",
+            $"{OsuConstants.BaseBeatmapUrl}{beatmapId}",
             Escape(title)
         ]);
 
@@ -101,7 +100,7 @@ public sealed class ReplayCardService(
         GameMod[] mods = (replay.FullResult ?? serverResult)?.Mods ?? replay.CalculationMods;
 
         Task<byte[]?> cover = beatmapset?.Id is { } setId
-            ? imageService.DownloadBeatmapCoverAsync(setId, cancellationToken)
+            ? cachingHelper.GetOrCacheBeatmapCover(setId, cancellationToken)
             : Task.FromResult<byte[]?>(null);
 
         PlayEvaluation evaluation = await evaluator.EvaluateAsync(replay.ToPlay(serverResult), beatmap, cancellationToken);

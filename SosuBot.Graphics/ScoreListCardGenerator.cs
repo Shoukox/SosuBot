@@ -14,23 +14,37 @@ namespace SosuBot.Graphics;
 
 /// <summary>
 /// Draws a list of scores the way a profile on osu.ppy.sh lists best performance: grade, beatmap, mods, accuracy and
-/// pp. The colours are the website's (its default pink theme); a row may have its beatmap's cover behind it. The
-/// picture is always the same size: the rows share it, and shrink when there are many.
+/// pp, with the beatmap's star rating and status left of the pp. The colours are the website's (its default pink
+/// theme); a row may have its beatmap's cover behind it. The picture is always the same size: the rows share it, and
+/// shrink when there are many.
 /// </summary>
 public sealed class ScoreListCardGenerator
 {
-    /// <summary>The size of the picture, the same as of the card of one score.</summary>
-    public const int Width = ScoreCardGenerator.Width, Height = ScoreCardGenerator.Height;
+    // Everything below is in units of which the picture is 720 high (1.5 pixels each). The width follows from the
+    // columns: the picture is as high as the card of one score, and as wide as its columns need.
 
-    // Everything below is in units of which the picture is 1280 x 720.
-    private const int UnitWidth = 1280, UnitHeight = 720;
-    private const float Scale = (float)Width / UnitWidth;
+    // The column of the star rating over the status, between the side text and the pp panel. The heights are those
+    // of the pills in a row of full size (a smaller row shrinks them with everything else); a pill wider than the
+    // column is lowered until it fits, so a larger height needs a wider column. The picture grows with the column.
+    private const int InfoWidth = 150;
+    private const float StarsHeight = 40, StatusHeight = 35;
+    private const float InfoX = 1098;
+
     private const int Margin = 24, HeaderHeight = 88, RowGap = 6, MaximumRowHeight = 150;
+    private const float PpPanelX = InfoX + InfoWidth + 12, PpPanelWidth = 160;
+
+    // Even, so that the covers behind the rows are whole pixels wide.
+    private const int UnitWidth = ((int)(PpPanelX + PpPanelWidth) + Margin + 1) / 2 * 2, UnitHeight = 720;
+
+    /// <summary>The size of the picture: as high as the card of one score.</summary>
+    public const int Height = ScoreCardGenerator.Height, Width = UnitWidth * Height / UnitHeight;
+
+    private const float Scale = (float)Height / UnitHeight;
 
     /// <summary>The row height from which a row's contents have their full size.</summary>
     private const float FullSizeRowHeight = 80;
 
-    private const float Right = UnitWidth - Margin, PpPanelX = 1092, ArrowWidth = 20, RowRadius = 20;
+    private const float Right = UnitWidth - Margin, ArrowWidth = 20, RowRadius = 20;
     private const float BadgeX = 40, BadgeWidth = 88, BadgeHeight = 44;
     private const float TextX = 146, ModsRight = 808, AccuracyX = 830, SideX = 964;
     private const float ModHeight = 46, ModsMaximumWidth = 330;
@@ -108,11 +122,41 @@ public sealed class ScoreListCardGenerator
 
         Font statFont = _extraBold.CreateFont(28 * size);
         DrawText(context, $"{Accuracy(row.AccuracyPercent)}%", statFont, Yellow, AccuracyX, upper, VerticalAlignment.Center);
-        Font sideFont = Fit(row.Side, _extraBold, 28 * size, 13, PpPanelX - SideX - 8);
+        Font sideFont = Fit(row.Side, _extraBold, 28 * size, 13, InfoX - SideX - 8);
         DrawText(context, row.Side, sideFont, Color.White, SideX, upper, VerticalAlignment.Center);
-        DrawText(context, row.Detail, Fit(row.Detail, _bold, 23 * size, 13, PpPanelX - AccuracyX - 8), Color.White,
+        DrawText(context, row.Detail, Fit(row.Detail, _bold, 23 * size, 13, InfoX - AccuracyX - 8), Color.White,
             AccuracyX, lower, VerticalAlignment.Center);
+        DrawBeatmapInfo(context, row, upper, lower, size);
         DrawPp(context, row, center, upper, lower, size);
+    }
+
+    /// <summary>The star rating over the status, as osu!lazer draws them, in the middle of their column.</summary>
+    private static void DrawBeatmapInfo(IImageProcessingContext context, ScoreListRow row, float upper, float lower,
+        float size)
+    {
+        const float center = InfoX + InfoWidth / 2;
+        if (row.StarRating is { } stars && double.IsFinite(stars))
+        {
+            float height = FitHeight(StarsHeight * size, pixels => LazerIcons.StarsWidth(stars, pixels));
+            float width = LazerIcons.StarsWidth(stars, height * Scale) / Scale;
+            LazerIcons.DrawStars(context, stars, (center - width / 2) * Scale, (upper - height / 2) * Scale,
+                height * Scale);
+        }
+
+        if (row.Status is { Length: > 0 } status)
+        {
+            float height = FitHeight(StatusHeight * size, pixels => LazerIcons.StatusWidth(status, pixels));
+            float width = LazerIcons.StatusWidth(status, height * Scale) / Scale;
+            LazerIcons.DrawStatus(context, status, (center - width / 2) * Scale, (lower - height / 2) * Scale,
+                height * Scale);
+        }
+
+        // A pill wider than the column is made lower until it fits; its width grows with its height.
+        static float FitHeight(float height, Func<float, float> widthInPixels)
+        {
+            float width = widthInPixels(height * Scale) / Scale;
+            return width > InfoWidth ? height * InfoWidth / width : height;
+        }
     }
 
     /// <summary>«#1», ending at <paramref name="right" />, left of the grade.</summary>

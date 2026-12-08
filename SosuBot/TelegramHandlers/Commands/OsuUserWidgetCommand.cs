@@ -28,7 +28,7 @@ namespace SosuBot.TelegramHandlers.Commands;
 public sealed class OsuUserWidgetCommand(
     ScoreHelper scoreHelper, BanchoApiV2 osuApiV2, BotContext database, PlayerLookup playerLookup,
     IOptions<BotConfiguration> botConfig,
-    OsuProfileImageService profileImages,
+    CachingHelper cachingHelper,
     ILogger<OsuUserWidgetCommand> logger)
     : OsuUserCommand(scoreHelper, osuApiV2, database, playerLookup)
 {
@@ -56,8 +56,8 @@ public sealed class OsuUserWidgetCommand(
         UserProfileDifferenceTexts differences =
             await UserHelper.CompareWithLastViewAsync(_database, user, lookup.Playmode);
 
-        Task<byte[]?> avatarTask = profileImages.DownloadAvatarAsync(user, Context.CancellationToken);
-        Task<byte[]?> bannerTask = profileImages.DownloadBannerAsync(user, Context.CancellationToken);
+        Task<byte[]?> avatarTask = cachingHelper.GetOrCacheAvatar(user, Context.CancellationToken);
+        Task<byte[]?> bannerTask = cachingHelper.GetOrCacheBanner(user, Context.CancellationToken);
         UserStatistics?[] statisticsByMode = await Task.WhenAll(UserProfileWidget.Modes.Select(mode =>
             mode == lookup.Playmode
                 ? Task.FromResult(user.Statistics)

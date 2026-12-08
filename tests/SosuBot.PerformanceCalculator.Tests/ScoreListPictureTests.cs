@@ -103,7 +103,7 @@ public sealed class ScoreListPictureTests
     [InlineData(1)]
     [InlineData(5)]
     [InlineData(OsuLastPictureCommand.MaxListedScores)]
-    public void AListIsTheSameSizeAsTheCardOfOneScore(int scores)
+    public void AListIsAsHighAsTheCardOfOneScoreWithAnyNumberOfScores(int scores)
     {
         ScoreListCardData card = ScoreListCardService.BestPageData(new Russian(),
             Enumerable.Range(1, scores).Select(number =>
@@ -112,7 +112,20 @@ public sealed class ScoreListPictureTests
         using MemoryStream png = new ScoreListCardGenerator().Generate(card);
         using Image<Rgba32> image = Image.Load<Rgba32>(png);
 
-        Assert.Equal((ScoreCardGenerator.Width, ScoreCardGenerator.Height), (image.Width, image.Height));
+        Assert.Equal((ScoreListCardGenerator.Width, ScoreCardGenerator.Height), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public void ABestScoreShowsItsCoverStarsAndStatus()
+    {
+        Score score = Score(Mod("DT"));
+        score.Beatmap!.Status = "loved";
+        byte[] cover = [1, 2, 3];
+
+        ScoreListRow row = Assert.Single(ScoreListCardService.BestPageData(new English(), [(score, 1)], Playmode.Osu,
+            null, Now, [new RowArt(cover, 8.12)]).Rows);
+
+        Assert.Equal((cover, 8.12, "loved"), (row.Background, row.StarRating, row.Status));
     }
 
     [Fact]

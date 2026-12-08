@@ -358,6 +358,18 @@ public sealed class English : ILocalization
     public string replayRender_beatmapLengthTooLong => "The map in this replay is too long. Try a map that lasts less than 30 minutes. The limit for the experimental renderer is 20 minutes. In 1080p the limits are half as long: 15 and 10 minutes.";
 
     public string postVideo_usage => "Use /postvideo with an osu! score link, or reply to a score message with this command.";
+    public string postVideo_youtubeQuestion => "Do you want to upload the video to the channel {}?";
+    public string postVideo_youtubeUpload => "Upload";
+    public string postVideo_youtubeNo => "No";
+    public string postVideo_youtubeDeclined => "The video was not uploaded to YouTube.";
+    public string postVideo_youtubeUploading => "Uploading the video to YouTube…";
+    public string postVideo_youtubeUploaded => "The video is uploaded: {}";
+    public string postVideo_youtubeThumbnailFailed => "YouTube did not accept the thumbnail: {}";
+    public string postVideo_youtubeAlreadyUploaded => "This video is already uploaded: {}";
+    public string postVideo_youtubeInProgress => "This video is already being uploaded.";
+    public string postVideo_youtubeFilesMissing => "The files of this video were not found. Run /postvideo again.";
+    public string postVideo_youtubeNotConfigured => "YouTube is not set up: fill in YouTubeConfiguration in appsettings.json.";
+    public string postVideo_youtubeFailed => "Could not upload the video to YouTube: {}";
 
     public string text_songPreviewButton => "Song preview";
     public string text_tooManyObjectsNoPp => "Beatmap has too many objects; pp calculation is skipped.";

@@ -143,6 +143,14 @@ internal static class ScorePreviewDrawingExtensions
         HorizontalAlignment = HorizontalAlignment.Left,
         VerticalAlignment = VerticalAlignment.Top,
         KerningMode = KerningMode.Standard,
-        TextAlignment = textAlignment
+        TextAlignment = textAlignment,
+        FallbackFontFamilies = CardFonts.Shared.Fallbacks
+    };
+
+    /// <summary>Options to measure text with that draw what Quicksand lacks in other fonts, as the drawing does.</summary>
+    public static TextOptions Options(this Font font) => new(font)
+    {
+        KerningMode = KerningMode.Standard,
+        FallbackFontFamilies = CardFonts.Shared.Fallbacks
     };
 }

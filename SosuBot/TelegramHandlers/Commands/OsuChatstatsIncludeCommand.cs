@@ -22,8 +22,7 @@ public sealed class OsuChatstatsIncludeCommand(BotContext database) : CommandBas
             await Context.Reply.SendAsync(language.group_onlyForGroups);
             return;
         }
-        ChatMember[] chatAdmins = await Context.BotClient.GetChatAdministrators(Context.Update.Chat.Id);
-        if (!chatAdmins.Any(m => m.User.Id == Context.Update.From?.Id))
+        if (!await TelegramHelper.IsGroupAdmin(Context.BotClient, Context.Update.Chat, Context.Update.From!.Id))
         {
             await Context.Reply.SendAsync(language.group_onlyForAdmins);
             return;

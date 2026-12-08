@@ -44,7 +44,7 @@ public class OsuLastPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper
 
         if (plays.Count == 1)
         {
-            await SendCardAsync(language, player, plays[0]);
+            await SendCardAsync(language, player, mode, plays[0]);
             return true;
         }
 
@@ -55,7 +55,7 @@ public class OsuLastPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper
         return true;
     }
 
-    private async Task SendCardAsync(ILocalization language, UserExtend player, RecentPlay play)
+    private async Task SendCardAsync(ILocalization language, UserExtend player, Playmode mode, RecentPlay play)
     {
         BeatmapsetExtended? beatmapset =
             await cachingHelper.GetOrCacheBeatmapset(play.Beatmap.BeatmapsetId!.Value, osuApiV2);
@@ -63,7 +63,7 @@ public class OsuLastPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper
             Context.CancellationToken);
         await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "score.jpg"),
             ScoreCardService.Caption(player.Id!.Value, player.Username!, play.Score, play.Beatmap, beatmapset, scoreHelper,
-                LocalizationMessageHelper.LastScoreEndedAgo(language, play.Score.EndedAt!.Value)));
+                LocalizationMessageHelper.LastScoreEndedAgo(language, play.Score.EndedAt!.Value), mode));
     }
 }
 

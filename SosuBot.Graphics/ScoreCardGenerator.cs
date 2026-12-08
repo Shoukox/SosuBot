@@ -15,7 +15,7 @@ namespace SosuBot.Graphics;
 
 /// <summary>
 /// Draws the /scorep picture: the beatmap's background with the score's statistics over its lower part, and the
-/// beatmap's title, difficulty and star rating (with the completion of a failed score) along the top.
+/// beatmap's title, difficulty, star rating and status (with the completion of a failed score) along the top.
 /// The picture is always the same size; a background of another shape is cropped to it.
 /// </summary>
 public sealed class ScoreCardGenerator
@@ -26,8 +26,9 @@ public sealed class ScoreCardGenerator
     private const float BlockHeight = 408;
     private const float GradeRowY = 40, ScoreY = 88, HitsRowY = 202, PpRowY = 294;
 
-    // The header: the title and the difficulty on the left, the stars and the completion on the right.
-    private const float Margin = 56, HeaderShadeHeight = 270, FirstLineY = 88, SecondLineY = 154;
+    // The header: the title and the difficulty on the left; on the right the stars, the status under them and the
+    // completion of a failed score under that.
+    private const float Margin = 56, HeaderShadeHeight = 290, FirstLineY = 88, SecondLineY = 154, ThirdLineY = 214;
 
     // The colour of the score's pp: nothing else on the card is gold.
     private static readonly Color PpGold = Color.ParseHex("FFD34E");
@@ -96,7 +97,8 @@ public sealed class ScoreCardGenerator
 
     /// <summary>
     /// The beatmap's title over the difficulty in the top left corner, and in the top right the star rating over the
-    /// completion of a failed score. The title gives way to the badges: it shrinks first, then is cut with "…".
+    /// beatmap's status and the completion of a failed score. The title gives way to the badges: it shrinks first, then
+    /// is cut with "…".
     /// </summary>
     private void DrawHeader(IImageProcessingContext context, ScoreCardData data)
     {
@@ -105,39 +107,41 @@ public sealed class ScoreCardGenerator
                 new ColorStop(1, Color.Black.WithAlpha(0))),
             new RectangularPolygon(0, 0, Width, HeaderShadeHeight));
 
-        float badgesLeft = Width - Margin;
+        // Each badge takes the next line; the title and the difficulty give way to the badge on their own line.
+        float[] lines = [FirstLineY, SecondLineY, ThirdLineY];
+        float[] rightEnds = [Width - Margin, Width - Margin, Width - Margin];
+        var line = 0;
         if (data.StarRating is { } stars && double.IsFinite(stars))
-            badgesLeft = Math.Min(badgesLeft, DrawStarBadge(context, stars));
+        {
+            const float height = 66;
+            float width = LazerIcons.StarsWidth(stars, height);
+            LazerIcons.DrawStars(context, stars, Width - Margin - width, lines[line] - height / 2, height);
+            rightEnds[line++] = Width - Margin - width;
+        }
+
+        if (data.Status is { Length: > 0 } status)
+        {
+            const float height = 48;
+            float width = LazerIcons.StatusWidth(status, height);
+            LazerIcons.DrawStatus(context, status, Width - Margin - width, lines[line] - height / 2, height);
+            rightEnds[line++] = Width - Margin - width;
+        }
+
         if (data.CompletionPercent is { } completion && double.IsFinite(completion))
-            badgesLeft = Math.Min(badgesLeft, DrawCompletionBadge(context, completion));
+            rightEnds[line] = DrawCompletionBadge(context, completion, lines[line]);
 
-        float maximumWidth = badgesLeft - 48 - Margin;
-        Font titleFont = Fit(data.Title, _extraBold, 64, 44, maximumWidth);
-        DrawText(context, Ellipsize(data.Title, titleFont, maximumWidth), titleFont, Color.White, Margin, FirstLineY,
+        float titleWidth = rightEnds[0] - 48 - Margin;
+        Font titleFont = Fit(data.Title, _extraBold, 64, 44, titleWidth);
+        DrawText(context, Ellipsize(data.Title, titleFont, titleWidth), titleFont, Color.White, Margin, FirstLineY,
             VerticalAlignment.Center);
-        Font versionFont = Fit(data.Version, _bold, 42, 32, maximumWidth);
-        DrawText(context, Ellipsize(data.Version, versionFont, maximumWidth), versionFont, SoftText, Margin, SecondLineY,
+        float versionWidth = rightEnds[1] - 48 - Margin;
+        Font versionFont = Fit(data.Version, _bold, 42, 32, versionWidth);
+        DrawText(context, Ellipsize(data.Version, versionFont, versionWidth), versionFont, SoftText, Margin, SecondLineY,
             VerticalAlignment.Center);
     }
 
-    /// <summary>The star rating in the website's colours, right-aligned on the first line; returns its left edge.</summary>
-    private float DrawStarBadge(IImageProcessingContext context, double stars)
-    {
-        const float height = 66, padding = 24, starSize = 36, gap = 10;
-        Font font = _extraBold.CreateFont(40);
-        string text = Stars(stars);
-        float width = padding + starSize + gap + Measure(text, font).Width + padding;
-        float x = Width - Margin - width;
-
-        (Color fill, Color textColor) = StarRatingColors(stars);
-        context.Fill(fill, RoundedRectangle(x, FirstLineY - height / 2, width, height, height / 2));
-        context.Fill(textColor, Star(new PointF(x + padding + starSize / 2, FirstLineY), starSize / 2));
-        DrawText(context, text, font, textColor, x + padding + starSize + gap, FirstLineY, VerticalAlignment.Center);
-        return x;
-    }
-
-    /// <summary>«Completed 63.4%», right-aligned on the second line; returns its left edge.</summary>
-    private float DrawCompletionBadge(IImageProcessingContext context, double completion)
+    /// <summary>«Completed 63.4%», right-aligned on its line; returns its left edge.</summary>
+    private float DrawCompletionBadge(IImageProcessingContext context, double completion, float lineY)
     {
         const float height = 54, padding = 22, gap = 12;
         Font labelFont = _bold.CreateFont(28);
@@ -148,9 +152,9 @@ public sealed class ScoreCardGenerator
         float width = padding + labelWidth + gap + Measure(value, valueFont).Width + padding;
         float x = Width - Margin - width;
 
-        context.Fill(Color.Black.WithAlpha(0.45f), RoundedRectangle(x, SecondLineY - height / 2, width, height, height / 2));
-        DrawText(context, label, labelFont, SoftText, x + padding, SecondLineY, VerticalAlignment.Center);
-        DrawText(context, value, valueFont, Color.White, x + padding + labelWidth + gap, SecondLineY,
+        context.Fill(Color.Black.WithAlpha(0.45f), RoundedRectangle(x, lineY - height / 2, width, height, height / 2));
+        DrawText(context, label, labelFont, SoftText, x + padding, lineY, VerticalAlignment.Center);
+        DrawText(context, value, valueFont, Color.White, x + padding + labelWidth + gap, lineY,
             VerticalAlignment.Center);
         return x;
     }

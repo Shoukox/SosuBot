@@ -72,7 +72,7 @@ public static class RichLastScores
 
             html.Append("<tg-button-row align=\"left\">" +
                         $"<tg-button type=\"url\" url=\"{entry.ScoreUrl}\">{language.richLast_scoreButton}</tg-button>" +
-                        $"<tg-button type=\"url\" url=\"https://osu.ppy.sh/beatmaps/{entry.BeatmapId}\">{language.richLast_beatmapButton}</tg-button>" +
+                        $"<tg-button type=\"url\" url=\"{OsuConstants.BaseBeatmapUrl}{entry.BeatmapId}\">{language.richLast_beatmapButton}</tg-button>" +
                         "</tg-button-row>");
 
             // The /render hint of /last is omitted: /render reads score links from message text, which a rich

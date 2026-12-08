@@ -234,14 +234,15 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
         if (sendCover)
         {
-            // Get beatmapset cover from cache
-            InputFile cover = await cachingHelper.GetOrCacheBeatmapsetCover(beatmapsetIdOfFirstScore);
-
+            byte[]? cover = await cachingHelper.GetOrCacheBeatmapCover(beatmapsetIdOfFirstScore, Context.CancellationToken);
             try
             {
-                await Context.Reply.SendPhotoAsync(cover, textToSend);
+                if (cover is null)
+                    await Context.Reply.SendAsync(textToSend);
+                else
+                    await Context.Reply.SendPhotoAsync(new InputFileStream(new MemoryStream(cover), "cover.jpg"), textToSend);
             }
-            catch
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 await Context.Reply.SendAsync(textToSend);
             }

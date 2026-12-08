@@ -10,7 +10,7 @@ using SosuBot.Graphics.Models;
 
 namespace SosuBot.Graphics;
 
-/// <summary>The Nunito faces every card is drawn with.</summary>
+/// <summary>The Nunito faces every card is drawn with, and the fonts for characters they lack.</summary>
 internal sealed class CardFonts
 {
     private static readonly Lazy<CardFonts> Instance = new(() => new CardFonts());
@@ -20,14 +20,25 @@ internal sealed class CardFonts
         FontCollection fonts = new();
         using Stream bold = CardDrawing.OpenResource("Fonts/Nunito/Nunito-Bold.ttf");
         using Stream extraBold = CardDrawing.OpenResource("Fonts/Nunito/Nunito-ExtraBold.ttf");
+        using Stream symbols = CardDrawing.OpenResource("Fonts/NotoSansSymbols2/NotoSansSymbols2-Regular.ttf");
         Bold = fonts.Add(bold);
         ExtraBold = fonts.Add(extraBold);
+        Symbols = fonts.Add(symbols);
     }
 
     public static CardFonts Shared => Instance.Value;
 
     public FontFamily Bold { get; }
     public FontFamily ExtraBold { get; }
+
+    /// <summary>Noto Sans Symbols 2, cut to arrows, shapes, dingbats and other symbols such as ⭐ and ★.</summary>
+    public FontFamily Symbols { get; }
+
+    /// <summary>
+    /// What draws the characters a font lacks: Nunito the Cyrillic letters that Quicksand and Aller do not have,
+    /// Noto the symbols. Without them those characters are drawn as boxes.
+    /// </summary>
+    public IReadOnlyList<FontFamily> Fallbacks => [Bold, Symbols];
 }
 
 /// <summary>Colours and small drawing helpers shared by the replay, profile and score cards.</summary>

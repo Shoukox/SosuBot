@@ -16,8 +16,6 @@ namespace SosuBot.Services;
 
 public sealed class VideoPreviewService
 {
-    private const int MaximumAvatarBytes = 5 * 1024 * 1024;
-    private const int MaximumBackgroundBytes = 15 * 1024 * 1024;
     private const int MaximumFlagBytes = 1024 * 1024;
 
     private readonly BanchoApiV2 _osuApi;
@@ -79,9 +77,9 @@ public sealed class VideoPreviewService
             double bpm = ModdedBeatmap.Of(beatmap, mode, (score.Mods ?? []).ToOsuMods(mode)).Bpm;
             double starRating = rating.Stars ?? score.Beatmap?.DifficultyRating ?? beatmap.DifficultyRating ?? 0;
 
-            Task<byte[]?> backgroundTask = _images.DownloadBeatmapBackgroundAsync(beatmap.BeatmapsetId.Value,
-                cancellationToken, MaximumBackgroundBytes);
-            Task<byte[]?> avatarTask = _images.DownloadImageAsync(user.AvatarUrl, cancellationToken, MaximumAvatarBytes);
+            Task<byte[]?> backgroundTask = _cachingHelper.GetOrCacheBeatmapBackground(beatmap.BeatmapsetId.Value,
+                cancellationToken);
+            Task<byte[]?> avatarTask = _cachingHelper.GetOrCacheAvatar(user, cancellationToken);
             Task<byte[]?> flagTask = _images.DownloadImageAsync(GetFlagUrl(user.CountryCode), cancellationToken,
                 MaximumFlagBytes);
             await Task.WhenAll(backgroundTask, avatarTask, flagTask);

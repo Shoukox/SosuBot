@@ -39,16 +39,16 @@ public sealed class DbCommand(BotContext database) : CommandBase<Message>
         }
         else if (parameters[0] == "astext")
         {
-            MemoryStream stream;
+            Stream stream;
             if (parameters[1] == "users")
             {
                 var tableText = database.OsuUsers.ToReadfriendlyTableString();
-                stream = new MemoryStream(Encoding.Default.GetBytes(tableText));
+                stream = TextHelper.TextToStream(tableText);
             }
             else if (parameters[1] == "chats")
             {
                 var tableText = database.TelegramChats.ToReadfriendlyTableString();
-                stream = new MemoryStream(Encoding.Default.GetBytes(tableText));
+                stream = TextHelper.TextToStream(tableText);
             }
             else
             {

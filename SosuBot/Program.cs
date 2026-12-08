@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using SosuBot.YouTube;
 using Npgsql;
 using OsuApi.BanchoV2;
 using Polly;
@@ -98,6 +99,13 @@ internal class Program
         builder.Services.Configure<OpenAiConfiguration>(builder.Configuration.GetSection(nameof(OpenAiConfiguration)));
         builder.Services.Configure<RenderConfiguration>(renderConfig);
         builder.Services.Configure<MonitoringConfiguration>(builder.Configuration.GetSection("Monitoring"));
+        builder.Services.Configure<YouTubeConfiguration>(builder.Configuration.GetSection(nameof(YouTubeConfiguration)));
+        builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<YouTubeConfiguration>>().Value);
+        // One upload of a 1440p video takes minutes; the connections are renewed for Google's DNS.
+        builder.Services.AddSingleton(services => new YouTubeUploader(
+            new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(15) })
+                { Timeout = TimeSpan.FromHours(3) },
+            services.GetRequiredService<YouTubeConfiguration>()));
         builder.Services.AddSingleton<BotMetrics>();
         // Disposed with the host; the calculator owns a bounded in-memory cache.
         builder.Services.AddSingleton<IPerformanceCalculator>(_ => new PPCalculator());
@@ -168,6 +176,7 @@ internal class Program
         builder.Services.AddSingleton<OsuCardService>();
         builder.Services.AddSingleton<VideoPreviewService>();
         builder.Services.AddSingleton<PostVideoArtifactService>();
+        builder.Services.AddSingleton<PostVideoUploadService>();
         builder.Services.AddSingleton<ReplayRenderPreparationService>();
         builder.Services.AddSingleton<ReplayRenderWorkflowService>();
         builder.Services.AddSingleton<ReplayRenderPresentationService>();
@@ -218,6 +227,8 @@ internal class Program
         });
         builder.Services.AddHybridCache(options =>
         {
+            // Images of beatmaps and players are cached too (CachingHelper); the default limit is 1 MB.
+            options.MaximumPayloadBytes = CachingHelper.MaximumImageBytes;
             options.DefaultEntryOptions = new HybridCacheEntryOptions()
             {
                 Flags = HybridCacheEntryFlags.DisableLocalCache

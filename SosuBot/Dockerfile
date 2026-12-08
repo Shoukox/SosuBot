@@ -25,6 +25,7 @@ COPY ["SosuBot.Database/SosuBot.Database.csproj", "SosuBot.Database/"]
 COPY ["SosuBot.Shared/SosuBot.Shared.csproj", "SosuBot.Shared/"]
 COPY ["SosuBot.Graphics/SosuBot.Graphics.csproj", "SosuBot.Graphics/"]
 COPY ["SosuBot.Localization/SosuBot.Localization.csproj", "SosuBot.Localization/"]
+COPY ["SosuBot.YouTube/SosuBot.YouTube.csproj", "SosuBot.YouTube/"]
 COPY ["SosuBot.PerformanceCalculator/SosuBot.PerformanceCalculator.csproj", "SosuBot.PerformanceCalculator/"]
 COPY ["tests/SosuBot.PerformanceCalculator.Smoke/SosuBot.PerformanceCalculator.Smoke.csproj", "tests/SosuBot.PerformanceCalculator.Smoke/"]
 RUN dotnet restore "./SosuBot/SosuBot.csproj" \

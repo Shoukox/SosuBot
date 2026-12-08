@@ -9,12 +9,13 @@ using SosuBot.Graphics;
 using SosuBot.Graphics.Models;
 using SosuBot.Extensions;
 using SosuBot.Helpers.OutputText;
+using SosuBot.Helpers;
 
 namespace SosuBot.Services;
 
 /// <summary>Draws the /scorep picture: the statistics of a score over the background of its beatmap.</summary>
 public sealed class ScoreCardService(
-    OsuProfileImageService images,
+    CachingHelper cachingHelper,
     PlayEvaluator evaluator,
     ScoreCardGenerator generator,
     BanchoApiV2 osuApi,
@@ -40,6 +41,7 @@ public sealed class ScoreCardService(
             Title = beatmapset?.Title ?? score.Beatmapset?.Title ?? "",
             Version = beatmap.Version ?? "",
             StarRating = stars,
+            Status = beatmap.Status ?? "",
             CompletionPercent = rank == "F" ? score.CompletionPercent(beatmap, mode) : null,
             Rank = rank,
             Mods = ModBadges.Of(score.Mods, mode),
@@ -57,11 +59,13 @@ public sealed class ScoreCardService(
 
     /// <summary>
     /// The caption under a score card: the player, the beatmap as a link, and when the score was set with a link to it.
-    /// <paramref name="when" /> replaces the date, e.g. «5 minutes ago» in /last.
+    /// <paramref name="when" /> replaces the date, e.g. «5 minutes ago» in /last, and <paramref name="mode" /> stands
+    /// after the player as in the text of /last.
     /// </summary>
     public static string Caption(int playerId, string playerName, Score score, BeatmapExtended beatmap,
-        BeatmapsetExtended? beatmapset, ScoreHelper scoreHelper, string? when = null) =>
-        $"🎮 {UserHelper.GetUserProfileUrlWrappedInUsernameString(playerId, $"<b>{playerName.EncodeHtml()}</b>")}\n" +
+        BeatmapsetExtended? beatmapset, ScoreHelper scoreHelper, string? when = null, Playmode? mode = null) =>
+        $"🎮 {UserHelper.GetUserProfileUrlWrappedInUsernameString(playerId, $"<b>{playerName.EncodeHtml()}</b>")}" +
+        $"{(mode is { } shown ? $" (<i>{shown.ToGamemode()}</i>)" : "")}\n" +
         $"🗺 <a href=\"{beatmap.Url}\">{beatmapset?.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a>\n" +
         $"📅 {when ?? $"{score.EndedAt:dd.MM.yyyy HH:mm}"} | {ScoreText.Link(score.Id!.Value, "link")}";
 
@@ -71,6 +75,6 @@ public sealed class ScoreCardService(
         if (beatmapsetId is not { } setId)
             return null;
 
-        return await images.DownloadBeatmapBackgroundAsync(setId, cancellationToken);
+        return await cachingHelper.GetOrCacheBeatmapBackground(setId, cancellationToken);
     }
 }

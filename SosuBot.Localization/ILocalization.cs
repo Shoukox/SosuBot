@@ -224,6 +224,18 @@ public interface ILocalization
     public string replayRender_beatmapLengthTooLong { get; }
 
     public string postVideo_usage { get; }
+    public string postVideo_youtubeQuestion { get; }
+    public string postVideo_youtubeUpload { get; }
+    public string postVideo_youtubeNo { get; }
+    public string postVideo_youtubeDeclined { get; }
+    public string postVideo_youtubeUploading { get; }
+    public string postVideo_youtubeUploaded { get; }
+    public string postVideo_youtubeThumbnailFailed { get; }
+    public string postVideo_youtubeAlreadyUploaded { get; }
+    public string postVideo_youtubeInProgress { get; }
+    public string postVideo_youtubeFilesMissing { get; }
+    public string postVideo_youtubeNotConfigured { get; }
+    public string postVideo_youtubeFailed { get; }
 
     public string text_songPreviewButton { get; }
     public string text_tooManyObjectsNoPp { get; }

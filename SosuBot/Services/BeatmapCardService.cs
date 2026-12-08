@@ -4,6 +4,7 @@ using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using SosuBot.Graphics;
 using SosuBot.Graphics.Models;
+using SosuBot.Helpers;
 
 namespace SosuBot.Services;
 
@@ -11,14 +12,14 @@ namespace SosuBot.Services;
 /// Draws the card a beatmap link is answered with in a chat that chose pictures: the beatmap with the link's mods and
 /// the pp of a few accuracies (<see cref="BeatmapCardGenerator" />).
 /// </summary>
-public sealed class BeatmapCardService(OsuProfileImageService images, BeatmapCardGenerator generator)
+public sealed class BeatmapCardService(CachingHelper cachingHelper, BeatmapCardGenerator generator)
 {
     public async Task<MemoryStream> GenerateAsync(BeatmapExtended beatmap, BeatmapsetExtended beatmapset,
         Playmode mode, ModdedBeatmap modded, IReadOnlyList<ModBadge> mods, double? starRating, int? maxCombo,
         IReadOnlyList<PpPresetRow> presets, CancellationToken cancellationToken)
     {
         byte[]? cover = beatmapset.Id is { } setId
-            ? await images.DownloadBeatmapCoverAsync(setId, cancellationToken)
+            ? await cachingHelper.GetOrCacheBeatmapCover(setId, cancellationToken)
             : null;
 
         return generator.Generate(new BeatmapCardData

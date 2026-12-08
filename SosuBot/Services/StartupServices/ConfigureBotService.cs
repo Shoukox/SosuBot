@@ -134,6 +134,7 @@ public class ConfigureBotService(IServiceProvider serviceProvider) : IHostedServ
         RegisterCallback<OsuUserCallback>(OsuUserCallback.Command);
         RegisterCallback<OsuUserPictureCallback>(OsuUserPictureCallback.Command);
         RegisterCallback<OsuUserBestCallback>(OsuUserBestCallback.Command);
+        RegisterCallback<PostVideoUploadCallback>(PostVideoUploadCallback.Command);
         RegisterCallback<OsuSongPreviewCallback>(OsuSongPreviewCallback.Command);
         RegisterCallback<RenderStatusCallback>(RenderStatusCallback.Command);
         RegisterCallback<RenderCancelCallback>(RenderCancelCallback.Command);

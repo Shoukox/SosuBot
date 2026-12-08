@@ -27,7 +27,6 @@ public sealed class OsuCardService
     private readonly ProfileCardGenerator _cardGenerator;
     private readonly PlayerSkillCalculator _skillCalculator;
     private readonly PlayEvaluator _playEvaluator;
-    private readonly OsuProfileImageService _profileImages;
     private readonly ILogger<OsuCardService> _logger;
 
     public OsuCardService(
@@ -37,7 +36,6 @@ public sealed class OsuCardService
         ProfileCardGenerator cardGenerator,
         PlayerSkillCalculator skillCalculator,
         PlayEvaluator playEvaluator,
-        OsuProfileImageService profileImages,
         ILogger<OsuCardService> logger)
     {
         _osuApi = osuApi;
@@ -46,7 +44,6 @@ public sealed class OsuCardService
         _cardGenerator = cardGenerator;
         _skillCalculator = skillCalculator;
         _playEvaluator = playEvaluator;
-        _profileImages = profileImages;
         _logger = logger;
     }
 
@@ -85,7 +82,7 @@ public sealed class OsuCardService
 
         PlayerSkills skills = _skillCalculator.Calculate(inputs);
 
-        byte[]? avatar = await _profileImages.DownloadAvatarAsync(user, cancellationToken);
+        byte[]? avatar = await _cachingHelper.GetOrCacheAvatar(user, cancellationToken);
         using MemoryStream image = _cardGenerator.Generate(new ProfileCardData
         {
             Username = user.Username,

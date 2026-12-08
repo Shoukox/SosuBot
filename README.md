@@ -71,6 +71,39 @@ Create `SosuBot/appsettings.json` and fill it with the following content:
 
 > ⚠️ Replace placeholders (`<bot-token>`, `<your-client-id>`, `<your-password>`, etc.) with your actual values.
 
+#### Uploading `/postvideo` videos to YouTube
+
+After `/postvideo` sends the video, its preview, `title.txt` and `description.txt`, the bot asks
+«Вы хотите загрузить видео в канал …?» with the buttons «Загрузить» and «Нет». «Загрузить» uploads `video.mp4` with that
+title, description and the preview as its thumbnail (`SosuBot.YouTube`, YouTube Data API v3). The bot only asks once
+the section below is filled in: copy it from `SosuBot/appsettings.YouTube.example.json` into `SosuBot/appsettings.json`.
+
+```json
+"YouTubeConfiguration": {
+  "ChannelUrl": "https://www.youtube.com/@your-channel",
+  "ClientId": "<client id>.apps.googleusercontent.com",
+  "ClientSecret": "<client secret>",
+  "RefreshToken": "<refresh token>",
+  "PrivacyStatus": "public",
+  "CategoryId": "20"
+}
+```
+
+1. In [Google Cloud Console](https://console.cloud.google.com/) create a project and enable **YouTube Data API v3**.
+2. Configure the OAuth consent screen (External) and **publish it to production**: in «Testing» the refresh token
+   expires after 7 days.
+3. Create an OAuth client ID of type **Web application** with the redirect URI
+   `https://developers.google.com/oauthplayground`. Its ID and secret are `ClientId` and `ClientSecret`.
+4. In the [OAuth 2.0 Playground](https://developers.google.com/oauthplayground) open the settings (⚙), tick «Use your
+   own OAuth credentials», enter the client ID and secret, authorize the scope
+   `https://www.googleapis.com/auth/youtube.upload` with the Google account that owns the channel, and exchange the code
+   for tokens. The refresh token is `RefreshToken`.
+
+YouTube keeps videos uploaded through an API project that has not passed Google's audit private, whatever
+`PrivacyStatus` says; request the audit in the API project to publish them. Custom thumbnails need a channel verified by
+phone. The link of an uploaded video is kept in `videos/postvideo/<score id>/youtube.txt`, so the same video is not
+uploaded twice.
+
 The external score observer has a separate least-privilege configuration file at
 `SosuBot.ScoresObserver/appsettings.json`. It does not need Telegram, OpenAI, or renderer secrets:
 

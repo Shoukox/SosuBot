@@ -22,14 +22,10 @@ public sealed class SetLanguageCommand : CommandBase<Message>
     {
         ILocalization language = Context.GetLocalization();
 
-        if (Context.Update.Chat.Type is ChatType.Group or ChatType.Supergroup)
+        if (!await TelegramHelper.IsGroupAdmin(Context.BotClient, Context.Update.Chat, Context.Update.From!.Id))
         {
-            ChatMember[] chatAdmins = await Context.BotClient.GetChatAdministrators(Context.Update.Chat.Id);
-            if (!chatAdmins.Any(m => m.User.Id == Context.Update.From?.Id))
-            {
-                await Context.Reply.SendAsync(language.group_onlyForAdmins);
-                return;
-            }
+            await Context.Reply.SendAsync(language.group_onlyForAdmins);
+            return;
         }
 
         var selectedLanguageCode = language.last_humanizerCulture switch

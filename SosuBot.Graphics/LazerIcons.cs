@@ -214,6 +214,86 @@ internal static class LazerIcons
         };
     }
 
+    // A pill of text (the status, the stars): Torus Bold this part of the height, with this much padding at each end.
+    private const float PillTextSize = 0.62f, PillPadding = 0.5f, StarPillStar = 0.56f, StarPillGap = 0.16f;
+
+    /// <summary>The width of a beatmap's status pill <paramref name="height" /> pixels high.</summary>
+    public static float StatusWidth(string? status, float height) =>
+        TorusBold.Value.Width(StatusName(status), PillTextSize * height) + 2 * PillPadding * height;
+
+    /// <summary>
+    /// The status of a beatmap (ranked, loved … graveyard, as the osu! API writes it) as osu!'s
+    /// <c>BeatmapSetOnlineStatusPill</c>: upper case on the colour of <c>OsuColour.ForBeatmapSetOnlineStatus</c>.
+    /// </summary>
+    public static void DrawStatus(IImageProcessingContext context, string? status, float x, float y, float height)
+    {
+        (Rgba32 fill, Rgba32 text) = StatusColors(status);
+        using Image<Rgba32> pill = RenderPill(StatusWidth(status, height), height, fill);
+        DrawCentred(pill, TorusBold.Value, StatusName(status), PillTextSize * height, 0, pill.Width / 2f,
+            pill.Height / 2f, _ => text);
+        context.DrawImage(pill, new Point((int)MathF.Round(x), (int)MathF.Round(y)), 1);
+    }
+
+    /// <summary>The width of a star rating pill <paramref name="height" /> pixels high.</summary>
+    public static float StarsWidth(double stars, float height) =>
+        (2 * PillPadding + StarPillStar + StarPillGap) * height +
+        TorusBold.Value.Width(ScoreFormat.Stars(stars), PillTextSize * height);
+
+    /// <summary>
+    /// A star rating as osu!'s <c>StarRatingDisplay</c>: a star and the rating on the colour of the website's
+    /// spectrum, the text dark up to 6.5★ and yellow above.
+    /// </summary>
+    public static void DrawStars(IImageProcessingContext context, double stars, float x, float y, float height)
+    {
+        (Color fill, Color text) = CardDrawing.StarRatingColors(stars);
+        Rgba32 textColor = text.ToPixel<Rgba32>();
+        using Image<Rgba32> pill = RenderPill(StarsWidth(stars, height), height, fill.ToPixel<Rgba32>());
+        float starRadius = StarPillStar * height / 2, left = PillPadding * height;
+        pill.Mutate(image => image.Fill(text, CardDrawing.Star(
+            new PointF(left + starRadius, pill.Height / 2f), starRadius)));
+        string value = ScoreFormat.Stars(stars);
+        float textLeft = left + 2 * starRadius + StarPillGap * height;
+        BitmapFont font = TorusBold.Value;
+        float size = PillTextSize * height;
+        DrawCentred(pill, font, value, size, 0, textLeft + font.Width(value, size) / 2, pill.Height / 2f,
+            _ => textColor);
+        context.DrawImage(pill, new Point((int)MathF.Round(x), (int)MathF.Round(y)), 1);
+    }
+
+    private static Image<Rgba32> RenderPill(float width, float height, Rgba32 fill)
+    {
+        int pixelsWide = Math.Max(2, (int)MathF.Ceiling(width)), pixelsHigh = Math.Max(2, (int)MathF.Round(height));
+        var pill = new Image<Rgba32>(pixelsWide, pixelsHigh);
+        pill.Mutate(image => image.Fill(fill, CardDrawing.RoundedRectangle(0, 0, pixelsWide, pixelsHigh, pixelsHigh / 2f)));
+        return pill;
+    }
+
+    private static string StatusName(string? status) => status?.Trim().ToLowerInvariant() switch
+    {
+        "ranked" => "RANKED",
+        "approved" => "APPROVED",
+        "qualified" => "QUALIFIED",
+        "loved" => "LOVED",
+        "pending" => "PENDING",
+        "wip" => "WIP",
+        "graveyard" => "GRAVEYARD",
+        _ => "UNKNOWN"
+    };
+
+    /// <summary>The pill's colour and its text's: dark text, except grey on the black of the graveyard.</summary>
+    private static (Rgba32 Fill, Rgba32 Text) StatusColors(string? status)
+    {
+        static Rgba32 Hex(string hex) => Color.ParseHex(hex).ToPixel<Rgba32>();
+        return status?.Trim().ToLowerInvariant() switch
+        {
+            "ranked" or "approved" => (Hex("b3ff66"), Hex("222222")),
+            "qualified" => (Hex("66ccff"), Hex("222222")),
+            "loved" => (Hex("ff66aa"), Hex("222222")),
+            "pending" or "wip" => (Hex("ffd966"), Hex("222222")),
+            _ => (Hex("000000"), Hex("9ebab8"))
+        };
+    }
+
     /// <summary>Text centred on its ink both ways around (<paramref name="centerX" />, <paramref name="centerY" />).</summary>
     private static void DrawCentred(Image<Rgba32> target, BitmapFont font, string text, float size, float spacing,
         float centerX, float centerY, Func<float, Rgba32> color)

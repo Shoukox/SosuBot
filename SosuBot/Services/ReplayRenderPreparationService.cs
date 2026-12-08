@@ -22,6 +22,7 @@ namespace SosuBot.Services;
 /// </summary>
 public sealed class ReplayRenderPreparationService(
     BanchoApiV2 osuApi,
+    CachingHelper cachingHelper,
     ILogger<ReplayRenderPreparationService> logger)
 {
     public async Task<ReplayRenderPreparationResult> PrepareMessageAsync(
@@ -67,7 +68,7 @@ public sealed class ReplayRenderPreparationService(
                      scoreId is not null)
             {
                 scoreLink = parsedScoreLink;
-                score = await osuApi.Scores.GetScore(scoreId.Value);
+                score = await cachingHelper.GetOrCacheScore(scoreId.Value, osuApi);
                 if (score is null)
                     return ReplayRenderPreparationResult.FailureResult(
                         ReplayRenderPreparationFailure.ScoreNotFound,
@@ -143,7 +144,7 @@ public sealed class ReplayRenderPreparationService(
         Score? score;
         try
         {
-            score = await osuApi.Scores.GetScore(scoreId);
+            score = await cachingHelper.GetOrCacheScore(scoreId, osuApi);
             if (score is null)
             {
                 return ReplayRenderPreparationResult.FailureResult(

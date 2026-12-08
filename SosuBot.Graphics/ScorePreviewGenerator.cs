@@ -141,7 +141,7 @@ public sealed class ScorePreviewGenerator
         context.Vignette(Color.Black);
 
         Font mapNameFont = _quicksandBold.CreateFont(140);
-        FontRectangle mapNameSize = TextMeasurer.MeasureSize(data.BeatmapTitle, new TextOptions(mapNameFont));
+        FontRectangle mapNameSize = TextMeasurer.MeasureSize(data.BeatmapTitle, mapNameFont.Options());
         int mapNameX = Math.Max(0, (PreviewWidth - (int)mapNameSize.Width) / 2);
         bool mapNameOverflows = mapNameSize.Width > PreviewWidth - 100;
         ColorStop[] mapNameColors = mapNameOverflows
@@ -158,7 +158,7 @@ public sealed class ScorePreviewGenerator
 
         Font mapDifficultyFont = _quicksandBold.CreateFont(64);
         FontRectangle mapDifficultySize = TextMeasurer.MeasureSize(data.DifficultyName,
-            new TextOptions(mapDifficultyFont));
+            mapDifficultyFont.Options());
         int mapDifficultyX = Math.Max(0, (PreviewWidth - (int)mapDifficultySize.Width) / 2);
         int mapDifficultyY = DefaultOffsetY + (int)mapNameSize.Height + 10;
         context.DrawGlowingText(data.DifficultyName, mapDifficultyFont, Color.White, Color.White, 3,
@@ -217,7 +217,7 @@ public sealed class ScorePreviewGenerator
 
         string countryRankText = data.CountryRank is { } countryRank ? $"#{countryRank}" : "#—";
         Font countryRankFont = _quicksandSemibold.CreateFont(64);
-        FontRectangle countryRankSize = TextMeasurer.MeasureSize(countryRankText, new TextOptions(countryRankFont));
+        FontRectangle countryRankSize = TextMeasurer.MeasureSize(countryRankText, countryRankFont.Options());
         int countryRankX = countryFlagX + (countryFlag.Width - (int)countryRankSize.Width) / 2;
         int countryRankY = countryFlagY + countryFlag.Height + 5;
         context.DrawGradientGlowingText(
@@ -230,7 +230,7 @@ public sealed class ScorePreviewGenerator
 
         string fcText = data.IsFullCombo ? "FC" : $"{data.Misses}x";
         Font fcFont = _quicksandSemibold.CreateFont(110);
-        FontRectangle fcSize = TextMeasurer.MeasureSize(fcText, new TextOptions(fcFont));
+        FontRectangle fcSize = TextMeasurer.MeasureSize(fcText, fcFont.Options());
         int fcX = fcPlaceholderX + (fcPlaceholder.Width - (int)fcSize.Width) / 2 - 10;
         int fcY = fcPlaceholderY + (fcPlaceholder.Height - (int)fcSize.Height) / 2 - 10;
         ColorStop[] fcColors = data.IsFullCombo
@@ -240,7 +240,7 @@ public sealed class ScorePreviewGenerator
 
         Font nicknameFont = CardDrawing.Fit(data.Username, _quicksandSemibold, 64, 34,
             nicknamePlaceholder.Width - 40);
-        FontRectangle nicknameSize = TextMeasurer.MeasureSize(data.Username, new TextOptions(nicknameFont));
+        FontRectangle nicknameSize = TextMeasurer.MeasureSize(data.Username, nicknameFont.Options());
         int nicknameX = nicknamePlaceholderX + (nicknamePlaceholder.Width - (int)nicknameSize.Width) / 2 - 10;
         int nicknameY = nicknamePlaceholderY + (nicknamePlaceholder.Height - (int)nicknameSize.Height) / 2;
         context.DrawGradientGlowingText(
@@ -255,7 +255,7 @@ public sealed class ScorePreviewGenerator
             ? $"{Math.Round(pp):0}pp"
             : "—pp";
         Font ppFont = CardDrawing.Fit(ppText, _quicksandSemibold, 100, 54, ppPlaceholder.Width - 35);
-        FontRectangle ppSize = TextMeasurer.MeasureSize(ppText, new TextOptions(ppFont));
+        FontRectangle ppSize = TextMeasurer.MeasureSize(ppText, ppFont.Options());
         int ppX = ppPlaceholderX + (ppPlaceholder.Width - (int)ppSize.Width) / 2 - 10;
         int ppY = ppPlaceholderY + (ppPlaceholder.Height - (int)ppSize.Height) / 2;
         context.DrawGradientGlowingText(
@@ -268,7 +268,7 @@ public sealed class ScorePreviewGenerator
 
         string accuracyText = $"{ScoreFormat.Accuracy(data.AccuracyPercent)}%";
         Font accuracyFont = _quicksandSemibold.CreateFont(64);
-        FontRectangle accuracySize = TextMeasurer.MeasureSize(accuracyText, new TextOptions(accuracyFont));
+        FontRectangle accuracySize = TextMeasurer.MeasureSize(accuracyText, accuracyFont.Options());
         int accuracyX = accuracyPlaceholderX + (accuracyPlaceholder.Width - (int)accuracySize.Width) / 2;
         int accuracyY = accuracyPlaceholderY + (accuracyPlaceholder.Height - (int)accuracySize.Height) / 2 - 5;
         context.DrawGradientGlowingText(
@@ -281,7 +281,7 @@ public sealed class ScorePreviewGenerator
 
         string comboText = $"{Math.Max(data.Combo, 0)}x";
         Font comboFont = _quicksandSemibold.CreateFont(64);
-        FontRectangle comboSize = TextMeasurer.MeasureSize(comboText, new TextOptions(comboFont));
+        FontRectangle comboSize = TextMeasurer.MeasureSize(comboText, comboFont.Options());
         int comboX = comboPlaceholderX + (comboPlaceholder.Width - (int)comboSize.Width) / 2 - 15;
         context.DrawGradientGlowingText(
             comboText,
@@ -296,14 +296,14 @@ public sealed class ScorePreviewGenerator
             accuracyPlaceholderY + accuracyPlaceholder.Height);
 
         int rankedX = ppPlaceholderX;
-        int rankedY = comboPlaceholderY + 20;
+        int rankedY = comboPlaceholderY - 10;
         context.DrawImage(ranked, new Point(rankedX, rankedY), 1);
 
         string starRatingText = ScoreFormat.Stars(data.StarRating);
         Font starRatingFont = _quicksandSemibold.CreateFont(96);
-        FontRectangle starRatingSize = TextMeasurer.MeasureSize(starRatingText, new TextOptions(starRatingFont));
+        FontRectangle starRatingSize = TextMeasurer.MeasureSize(starRatingText, starRatingFont.Options());
         int starRatingX = rankedX + ranked.Width + 30;
-        int starRatingY = rankedY + (ranked.Height - (int)starRatingSize.Height) / 2 - 5;
+        int starRatingY = rankedY + (ranked.Height - (int)starRatingSize.Height) / 2 - 35;
         context.DrawGradientGlowingText(
             starRatingText,
             starRatingFont,
@@ -314,9 +314,9 @@ public sealed class ScorePreviewGenerator
 
         string bpmText = $"BPM\n{Math.Max(data.Bpm, 0):0.##}";
         Font bpmFont = _quicksandSemibold.CreateFont(96);
-        FontRectangle bpmSize = TextMeasurer.MeasureSize(bpmText, new TextOptions(bpmFont));
+        FontRectangle bpmSize = TextMeasurer.MeasureSize(bpmText, bpmFont.Options());
         int bpmX = ppPlaceholderX + (ppPlaceholder.Width - (int)bpmSize.Width) / 2 - 10;
-        int bpmY = avatarY + avatar.Height - 20;
+        int bpmY = avatarY + avatar.Height - 50;
         context.DrawGradientGlowingText(
             bpmText,
             bpmFont,
@@ -338,9 +338,9 @@ public sealed class ScorePreviewGenerator
         int panelHeight, int placeholderX, int placeholderWidth)
     {
         Font rankFont = _quicksandSemibold.CreateFont(450);
-        FontRectangle rankSize = TextMeasurer.MeasureSize(rank, new TextOptions(rankFont));
+        FontRectangle rankSize = TextMeasurer.MeasureSize(rank, rankFont.Options());
         int rankX = placeholderX + (placeholderWidth - (int)rankSize.Width) / 2 - 25;
-        int rankY = panelY + (panelHeight - (int)rankSize.Height) / 2 - 80;
+        int rankY = panelY + (panelHeight - (int)rankSize.Height) / 2 - 110;
         ColorStop[] gold =
         [
             new(0, Color.ParseHex("FEFE3B")),
@@ -382,9 +382,22 @@ public sealed class ScorePreviewGenerator
 
     private void DrawBottomText(IImageProcessingContext context, ScorePreviewText text, int y)
     {
-        Font font = CardDrawing.Fit(text.PlainText, _quicksandBold, 84, 30, BottomTextMaximumWidth);
+        text = new ScorePreviewText(text.Runs.Select(run => run with { Text = AsText(run.Text) }).ToArray());
+
+        // Measured with the fallback fonts: a missing character would be measured as a box.
+        Font font = _quicksandBold.CreateFont(30);
+        for (float size = 84; size > 30; size--)
+        {
+            Font candidate = _quicksandBold.CreateFont(size);
+            if (TextMeasurer.MeasureSize(text.PlainText, candidate.Options()).Width <= BottomTextMaximumWidth)
+            {
+                font = candidate;
+                break;
+            }
+        }
+
         float totalWidth = text.Runs.Sum(run =>
-            TextMeasurer.MeasureSize(run.Text, new TextOptions(font)).Width);
+            TextMeasurer.MeasureSize(run.Text, font.Options()).Width);
         float x = Math.Max((PreviewWidth - totalWidth) / 2, 0);
 
         foreach (ScorePreviewTextRun run in text.Runs)
@@ -392,9 +405,15 @@ public sealed class ScorePreviewGenerator
             Color color = Color.ParseHex(run.ColorHex);
             context.DrawGlowingText(run.Text, font, color, color, run.GlowLevel,
                 new Point((int)Math.Round(x), y));
-            x += TextMeasurer.MeasureSize(run.Text, new TextOptions(font)).Width;
+            x += TextMeasurer.MeasureSize(run.Text, font.Options()).Width;
         }
     }
+
+    /// <summary>
+    /// Emoji as the fonts have them: ⭐ is an outline star without colour emoji, so it becomes the filled ★ of the
+    /// titles of /postvideo, and the selector asking for the emoji form is dropped.
+    /// </summary>
+    internal static string AsText(string text) => text.Replace("\u2B50", "\u2605").Replace("\uFE0F", "");
 
     private static void ResizeImages(
         Image<Rgba32> background,
@@ -454,7 +473,7 @@ public sealed class ScorePreviewGenerator
         Image<Rgba32> placeholder = new(263, 263, Color.ParseHex("202027"));
         Font initialFont = _quicksandBold.CreateFont(120);
         string initial = username[..1].ToUpperInvariant();
-        FontRectangle initialSize = TextMeasurer.MeasureSize(initial, new TextOptions(initialFont));
+        FontRectangle initialSize = TextMeasurer.MeasureSize(initial, initialFont.Options());
         placeholder.Mutate(context => context.DrawText(initial, initialFont, Color.White,
             new PointF((placeholder.Width - initialSize.Width) / 2, (placeholder.Height - initialSize.Height) / 2)));
         return placeholder;
@@ -471,7 +490,7 @@ public sealed class ScorePreviewGenerator
         Image<Rgba32> placeholder = new(103, 75, Color.ParseHex("292933"));
         string label = string.IsNullOrWhiteSpace(countryCode) ? "??" : countryCode.ToUpperInvariant();
         Font font = _quicksandSemibold.CreateFont(34);
-        FontRectangle size = TextMeasurer.MeasureSize(label, new TextOptions(font));
+        FontRectangle size = TextMeasurer.MeasureSize(label, font.Options());
         placeholder.Mutate(context => context.DrawText(label, font, Color.White,
             new PointF((placeholder.Width - size.Width) / 2, (placeholder.Height - size.Height) / 2)));
         return placeholder;

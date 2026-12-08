@@ -35,6 +35,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SosuBot.PerformanceCalculat
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SosuBot.Shared", "SosuBot.Shared\SosuBot.Shared.csproj", "{7743C5E8-7C01-49F4-8E66-1DB36DABEB1D}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SosuBot.YouTube", "SosuBot.YouTube\SosuBot.YouTube.csproj", "{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -153,6 +155,18 @@ Global
 		{7743C5E8-7C01-49F4-8E66-1DB36DABEB1D}.Release|x64.Build.0 = Release|Any CPU
 		{7743C5E8-7C01-49F4-8E66-1DB36DABEB1D}.Release|x86.ActiveCfg = Release|Any CPU
 		{7743C5E8-7C01-49F4-8E66-1DB36DABEB1D}.Release|x86.Build.0 = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|x64.Build.0 = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Debug|x86.Build.0 = Debug|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|x64.ActiveCfg = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|x64.Build.0 = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|x86.ActiveCfg = Release|Any CPU
+		{0C474D6D-11CD-421D-933A-9FF8BDA0EF99}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

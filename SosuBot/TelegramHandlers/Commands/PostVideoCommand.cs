@@ -7,12 +7,14 @@ using SosuBot.Extensions;
 using SosuBot.Localization;
 using SosuBot.Services;
 using SosuBot.TelegramHandlers.Abstract;
+using SosuBot.YouTube;
 using Telegram.Bot.Types;
+using Telegram.Bot.Types.ReplyMarkups;
 using static SosuBot.Services.ReplayRenderService;
 
 namespace SosuBot.TelegramHandlers.Commands;
 
-public sealed class PostVideoCommand(ReplayRenderPreparationService preparationService, ReplayRenderWorkflowService workflowService, ReplayRenderPresentationService presentationService, PostVideoArtifactService artifactService, BotContext database, ILogger<PostVideoCommand> logger) : CommandBase<Message>
+public sealed class PostVideoCommand(ReplayRenderPreparationService preparationService, ReplayRenderWorkflowService workflowService, ReplayRenderPresentationService presentationService, PostVideoArtifactService artifactService, PostVideoUploadService uploads, YouTubeConfiguration youTube, BotContext database, ILogger<PostVideoCommand> logger) : CommandBase<Message>
 {
     private const int VideoWidth = 2560;
     private const int VideoHeight = 1440;
@@ -77,15 +79,11 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
                 return;
 
             RenderJob job = render.Job!;
-            string outputDirectory = Path.Combine(
-                AppContext.BaseDirectory,
-                "videos",
-                "postvideo",
-                scoreId.ToString(CultureInfo.InvariantCulture));
+            string outputDirectory = PostVideoArtifactService.DirectoryOf(scoreId);
             Directory.CreateDirectory(outputDirectory);
 
             string? sourceVideoPath = presentationService.ResolveVideoPath(job);
-            string outputVideoPath = Path.Combine(outputDirectory, "video.mp4");
+            string outputVideoPath = Path.Combine(outputDirectory, PostVideoArtifactService.VideoFileName);
             if (sourceVideoPath is not null)
             {
                 await CopyFileAsync(sourceVideoPath, outputVideoPath, Context.CancellationToken);
@@ -123,7 +121,39 @@ public sealed class PostVideoCommand(ReplayRenderPreparationService preparationS
                 File.Exists(outputVideoPath) ? outputVideoPath : sourceVideoPath);
 
             if (artifacts is not null)
+            {
                 await SendArtifactsAsync(artifacts);
+                if (File.Exists(outputVideoPath))
+                    await AskToUploadAsync(language, scoreId);
+            }
+        }
+    }
+
+    /// <summary>«Upload the video to the channel?» with «Upload» and «No» (<see cref="Callbacks.PostVideoUploadCallback" />).</summary>
+    private async Task AskToUploadAsync(ILocalization language, long scoreId)
+    {
+        if (!uploads.IsConfigured)
+        {
+            logger.LogInformation("YouTubeConfiguration is not filled in: /postvideo does not offer an upload");
+            return;
+        }
+
+        var keyboard = new InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton.WithCallbackData(language.postVideo_youtubeUpload,
+                PostVideoUploadService.ButtonData(scoreId, upload: true)),
+            InlineKeyboardButton.WithCallbackData(language.postVideo_youtubeNo,
+                PostVideoUploadService.ButtonData(scoreId, upload: false))
+        ]]);
+        try
+        {
+            await Context.Update.ReplyAsync(Context.BotClient,
+                language.postVideo_youtubeQuestion.Fill([youTube.ChannelUrl.Trim().EncodeHtml()]),
+                replyMarkup: keyboard);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            logger.LogWarning(exception, "Could not ask to upload the video of score {ScoreId}", scoreId);
         }
     }
 

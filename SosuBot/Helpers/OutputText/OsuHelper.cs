@@ -206,5 +206,4 @@ public static partial class OsuHelper
 
         return ikm;
     }
-    public static InputFile GetBeatmapCoverPhotoAsInputFile(int beatmapsetId) => new InputFileUrl(new Uri(OsuConstants.BeatmapCover(beatmapsetId)));
 }
