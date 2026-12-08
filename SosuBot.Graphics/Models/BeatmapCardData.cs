@@ -27,7 +27,8 @@ public sealed class BeatmapCardData
     public double Drain { get; init; }
     public double OverallDifficulty { get; init; }
     public double StarRating { get; init; }
-    public IReadOnlyList<string> Mods { get; init; } = [];
+    /// <summary>The mods as osu! draws them, in the play's order.</summary>
+    public IReadOnlyList<ModBadge> Mods { get; init; } = [];
 
     /// <summary>One row per scoring system, like "Lazer" and "Stable", each with its plays.</summary>
     public IReadOnlyList<PpPresetRow> Presets { get; init; } = [];

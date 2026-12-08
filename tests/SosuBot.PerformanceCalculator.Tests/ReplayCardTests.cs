@@ -27,7 +27,7 @@ public sealed class ReplayCardTests
         Drain = 5,
         OverallDifficulty = 8,
         StarRating = 4.41,
-        Mods = ["HD", "DT"],
+        Mods = TestMods.Badges("HD", "DT"),
         Score = 662_293,
         MaxScore = 1_000_000,
         AccuracyPercent = 93.15,
@@ -64,7 +64,7 @@ public sealed class ReplayCardTests
             Mapper = "someone with a long name",
             Status = "graveyard",
             Background = data.Background,
-            Mods = ["HD", "HR", "DT", "FL", "SD", "NF", "EZ", "HT", "SO", "TD"],
+            Mods = TestMods.Badges("HD", "HR", "DT:1.3", "FL", "SD", "NF", "EZ", "HT", "SO", "TD"),
             StarRating = 12.5,
             Hits = data.Hits
         };

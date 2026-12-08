@@ -26,9 +26,6 @@ public sealed class UserProfileCardGenerator
     private static readonly Color Muted = Color.White.WithAlpha(0.72f);
     private static readonly Color Chip = Color.White.WithAlpha(0.14f);
     private static readonly Color Difference = Color.ParseHex("9FE0FF");
-    private static readonly Color Silver = Color.ParseHex("B8C4CF");
-    private static readonly Color Gold = Color.ParseHex("F0B90B");
-    private static readonly Color Green = Color.ParseHex("5FD068");
 
     private readonly FontFamily _bold = CardFonts.Shared.Bold;
     private readonly FontFamily _extraBold = CardFonts.Shared.ExtraBold;
@@ -202,26 +199,26 @@ public sealed class UserProfileCardGenerator
         DrawText(context, difference, _bold.CreateFont(26), Difference, x + width + 12, y + 52, VerticalAlignment.Center);
     }
 
+    /// <summary>How many scores of each grade the player has, under osu!lazer's badge of the grade, as on the profile.</summary>
     private void DrawGrades(IImageProcessingContext context, UserProfileCardData data)
     {
-        const float top = 768, height = 124, gap = 14;
-        (string Label, Color Color, int? Count)[] grades =
+        const float top = 768, height = 124, gap = 14, badgeHeight = 44;
+        (string Rank, int? Count)[] grades =
         [
-            ("SS", Silver, data.SilverSs),
-            ("SS", Gold, data.Ss),
-            ("S", Silver, data.SilverS),
-            ("S", Gold, data.S),
-            ("A", Green, data.A)
+            ("XH", data.SilverSs),
+            ("X", data.Ss),
+            ("SH", data.SilverS),
+            ("S", data.S),
+            ("A", data.A)
         ];
         float width = (ContentWidth - gap * (grades.Length - 1)) / grades.Length;
-        Font labelFont = _extraBold.CreateFont(36);
         Font countFont = _bold.CreateFont(32);
         for (var i = 0; i < grades.Length; i++)
         {
             float x = Margin + i * (width + gap);
             context.Fill(Chip, RoundedRectangle(x, top, width, height, 18));
-            DrawText(context, grades[i].Label, labelFont, grades[i].Color,
-                x + (width - Measure(grades[i].Label, labelFont).Width) / 2, top + 40, VerticalAlignment.Center);
+            LazerIcons.DrawRank(context, grades[i].Rank, x + (width - LazerIcons.RankWidth(badgeHeight)) / 2,
+                top + 40 - badgeHeight / 2, badgeHeight);
             string count = Count(grades[i].Count);
             DrawText(context, count, countFont, Color.White, x + (width - Measure(count, countFont).Width) / 2, top + 88,
                 VerticalAlignment.Center);

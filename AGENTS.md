@@ -83,7 +83,7 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
   карточка `/scorep`, профиль — картинка `/userp` с кнопками режимов. Подпись карточки скора одна: `ScoreCardService.Caption`.
 - Картинки-списки `/userbest`, `/lb` и `/last N` рисуют `ScoreListCardService` и `ScoreListCardGenerator` по образцу
   Best Performance сайта: размер один (1920x1080, как у карточки скора), строки делят его между собой; цвета и сетка из osu-web, pp целые (`ScoreFormat.WholePp`), время в единицах сайта
-  (`LocalizationMessageHelper.WebsiteTimeAgo`), цвета и значки модов из самого osu! (`ModBadges`). У `/last N` за
+  (`LocalizationMessageHelper.WebsiteTimeAgo`), моды и ранги — как в osu!lazer (`LazerIcons`, см. «Показ скора»). У `/last N` за
   каждой строкой затемнённая обложка карты. Подпись под списком — `ScoreListCardService.Caption`. Кнопки `/userbest` те
   же, что у текста: `OsuUserBestCallback` рисует картинку, если сообщение под кнопкой — фото.
 - Картинка каждой команды всегда одного размера: он задан константами генератора и не зависит от фона карты или числа
@@ -226,6 +226,13 @@ Telegram-бот для игроков osu! на .NET 10 (`net10.0`, C#, nullable
 - **Accuracy, звёзды, pp, ранг** — `SosuBot.Graphics/ScoreFormat`, общий для текста и картинок, всегда invariant culture.
   Accuracy отсекается как в osu!, но API отдаёт её `float`-ом, поэтому перед отсечением сотые округляются на 3-м
   знаке (0.9137f → 91.37). Проваленная игра показывается как F (`RankOf`), XH и X — SS (`Grade`).
+- **Моды и ранги на картинках** — только `SosuBot.Graphics/LazerIcons`, во всех карточках: иконка мода как `ModIcon`
+  osu!lazer (шестиугольник цвета типа мода, значок мода, плашка с нестандартной скоростью, шестерёнка у изменённой
+  настройки), ранг как `DrawableRank` (плашка цвета ранга с треугольниками и буквами Venera). Текстуры и шрифты берутся
+  из пакета `ppy.osu.Game.Resources`, шрифты osu! там в формате BMFont и читаются `BitmapFont`. Значок мода с цветом
+  собирает `ModBadges` в боте (из модов API, объектов osu! или акронимов реплея). Картинки игнорируют transform
+  контекста, поэтому координаты и размер передаются в пикселях. Превью видео (`ScorePreviewGenerator`) нарисовано в
+  стиле stable и сюда не входит.
 - **Моды** — `Helpers/OutputText/ModsText`: CL никогда не пишется (это система подсчёта, `ScoredOnStable`), скорость —
   после мода (`DT(1.2x)`), без модов — `NM`. Для хэштегов и плашек — `Acronyms`.
 - **Строка скора** — `ScoreText.Of` для `/score`, `/lastbest`, `/userbest` с кнопками (`UserBestPages`) и ссылки на

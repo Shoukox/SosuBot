@@ -6,6 +6,7 @@ using SosuBot.Database.Models;
 using SosuBot.Extensions;
 using SosuBot.Graphics.Models;
 using ApiMod = OsuApi.BanchoV2.Models.Mod;
+using GameMod = osu.Game.Rulesets.Mods.Mod;
 
 namespace SosuBot.Helpers.OutputText;
 
@@ -19,18 +20,24 @@ public static class ModBadges
 
     public static ModBadge[] Of(IEnumerable<ApiMod>? mods, Playmode mode) => (mods ?? [])
         .Where(mod => ModsText.Acronyms([mod]).Length > 0)
-        .Select(mod => Of(mod, mode))
+        .Select(mod => Of(new[] { mod }.ToOsuMods(mode).Single(), ModsText.Acronyms([mod]).Single()))
         .ToArray();
 
-    private static ModBadge Of(ApiMod mod, Playmode mode)
-    {
-        Mod osuMod = new[] { mod }.ToOsuMods(mode).Single();
-        return new ModBadge(ModsText.Acronyms([mod]).Single(), Colours.ForModType(osuMod.Type).ToHex(),
-            Icon(osuMod), osuMod.ExtendedIconInformation);
-    }
+    /// <summary>The badges of osu!'s own mod objects (a beatmap link, a replay), Classic left out as in <see cref="ModsText" />.</summary>
+    public static ModBadge[] Of(IEnumerable<GameMod>? mods) => (mods ?? [])
+        .Where(mod => mod is not ModClassic)
+        .Select(mod => Of(mod, mod.Acronym.ToUpperInvariant()))
+        .ToArray();
+
+    /// <summary>The badges of bare acronyms, such as those of a stable replay.</summary>
+    public static ModBadge[] Of(IEnumerable<string> acronyms, Playmode mode) =>
+        Of(acronyms.Select(acronym => new ApiMod { Acronym = acronym }), mode);
+
+    private static ModBadge Of(GameMod mod, string acronym) => new(acronym, Colours.ForModType(mod.Type).ToHex(),
+        Icon(mod), mod.ExtendedIconInformation, ((IMod)mod).HasNonDefaultSettings);
 
     /// <summary>The icon osu! ships for the mod: its file is called after the mod's name, as in osu-web's <c>mod.less</c>.</summary>
-    private static byte[]? Icon(Mod mod)
+    private static byte[]? Icon(GameMod mod)
     {
         string name = mod.Name.Replace(' ', '-').ToLowerInvariant();
         using Stream? stream = OsuResources.ResourceAssembly

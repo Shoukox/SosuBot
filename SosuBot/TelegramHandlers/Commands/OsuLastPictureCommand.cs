@@ -59,7 +59,7 @@ public class OsuLastPictureCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper
     {
         BeatmapsetExtended? beatmapset =
             await cachingHelper.GetOrCacheBeatmapset(play.Beatmap.BeatmapsetId!.Value, osuApiV2);
-        await using MemoryStream picture = await scoreCards.GenerateAsync(play.Score, play.Beatmap, play.Mode,
+        await using MemoryStream picture = await scoreCards.GenerateAsync(play.Score, play.Beatmap, beatmapset, play.Mode,
             Context.CancellationToken);
         await Context.Reply.SendPhotoAsync(new InputFileStream(picture, "score.jpg"),
             ScoreCardService.Caption(player.Id!.Value, player.Username!, play.Score, play.Beatmap, beatmapset, scoreHelper,

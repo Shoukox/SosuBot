@@ -7,6 +7,7 @@ using SosuBot.Calculators;
 using SosuBot.Database.Models;
 using SosuBot.Graphics;
 using SosuBot.Graphics.Models;
+using SosuBot.Extensions;
 using SosuBot.Helpers;
 using SosuBot.Helpers.OutputText;
 using SosuBot.Services;
@@ -21,8 +22,11 @@ public sealed class PictureCommandsTests
     private static ScoreCardData ScoreCard(byte[]? background) => new()
     {
         Background = background,
+        Title = "Nhelv",
+        Version = "iniquitatem",
+        StarRating = 7.03,
         Rank = "SH",
-        Mods = ["HD", "DT"],
+        Mods = TestMods.Badges("HD", "DT"),
         Score = 917_561,
         MaxScore = 1_279_200,
         AccuracyPercent = 97.12,
@@ -68,6 +72,58 @@ public sealed class PictureCommandsTests
 
         Assert.Equal(ScoreCardGenerator.Width, image.Width);
         Assert.Equal(ScoreCardGenerator.Height, image.Height);
+    }
+
+    [Theory]
+    [InlineData(0.0)]
+    [InlineData(4.5)]
+    [InlineData(12.4)]
+    public void AFailedScoreWithALongTitleKeepsTheCardSize(double stars)
+    {
+        using MemoryStream picture = new ScoreCardGenerator().Generate(new ScoreCardData
+        {
+            Title = string.Concat(Enumerable.Repeat("Очень длинное название карты ", 8)),
+            Version = string.Concat(Enumerable.Repeat("Extra Insane ", 10)),
+            StarRating = stars,
+            CompletionPercent = 63.37,
+            Rank = "F"
+        });
+        using Image<Rgba32> image = Image.Load<Rgba32>(picture);
+
+        Assert.Equal((ScoreCardGenerator.Width, ScoreCardGenerator.Height), (image.Width, image.Height));
+    }
+
+    [Fact]
+    public void TheCompletionOfAFailedScoreIsDrawn()
+    {
+        ScoreCardData failed = ScoreCard(null);
+        string Draw(double? completion)
+        {
+            using MemoryStream picture = new ScoreCardGenerator().Generate(new ScoreCardData
+            {
+                Title = failed.Title, Version = failed.Version, StarRating = failed.StarRating,
+                CompletionPercent = completion, Rank = "F"
+            });
+            return Convert.ToHexString(picture.ToArray());
+        }
+
+        Assert.NotEqual(Draw(null), Draw(63.37));
+    }
+
+    [Theory]
+    [InlineData(true, 100, 100.0)]
+    [InlineData(false, 100, 50.0)]
+    [InlineData(false, 0, null)]
+    public void CompletionIsTheShareOfObjectsTheScoreGotThrough(bool passed, int objects, double? completion)
+    {
+        var score = new Score
+        {
+            Passed = passed,
+            Statistics = new ScoreStatistics { Great = 40, Ok = 5, Meh = 3, Miss = 2 }
+        };
+        var beatmap = new BeatmapExtended { CountCircles = objects / 2, CountSliders = objects / 2, CountSpinners = 0 };
+
+        Assert.Equal(completion, score.CompletionPercent(beatmap, Playmode.Osu));
     }
 
     [Fact]

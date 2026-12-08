@@ -121,7 +121,7 @@ public sealed class ScorePagesAndCardsTests
         using MemoryStream png = new BeatmapCardGenerator().Generate(new BeatmapCardData
         {
             Title = "Song", Artist = "Artist", DifficultyName = "Insane", Mapper = "Mapper", Status = "ranked",
-            Mode = mode, Background = "broken"u8.ToArray(), StarRating = 5.5, Mods = ["HD"],
+            Mode = mode, Background = "broken"u8.ToArray(), StarRating = 5.5, Mods = TestMods.Badges("HD"),
             Presets = [new PpPresetRow("osu!stable", presets), new PpPresetRow("osu!lazer", presets)]
         });
         using Image<Rgba32> image = Image.Load<Rgba32>(png);

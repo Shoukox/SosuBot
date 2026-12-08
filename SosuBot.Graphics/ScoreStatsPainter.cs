@@ -102,6 +102,9 @@ internal sealed class ScoreStatsPainter(int canvasWidth, int canvasHeight, Matri
         context.DrawText(scoreOptions, score, Accent);
     }
 
+    // A grade's badge stands as high as the value's digits are.
+    private static float RankHeight(float labelSize) => labelSize * 29 / 23 * 1.3f;
+
     /// <summary>Label pills with the value under each, centred as a row.</summary>
     public void DrawPillRow(IImageProcessingContext context, float y, (string Label, string Value)[] items) =>
         DrawPillRow(context, y, items.Select(item => new Pill(item.Label, item.Value)).ToArray());
@@ -126,9 +129,11 @@ internal sealed class ScoreStatsPainter(int canvasWidth, int canvasHeight, Matri
             valueFont = _extraBold.CreateFont(labelSize * 29 / 23);
             Font currentLabelFont = labelFont, currentValueFont = valueFont;
             float currentPadding = padding;
+            float rankHeight = RankHeight(labelSize);
             widths = items
                 .Select(item => Math.Max(Measure(item.Label, currentLabelFont).Width,
-                    Measure(item.Value, currentValueFont).Width) + currentPadding)
+                    item.Rank is null ? Measure(item.Value, currentValueFont).Width : LazerIcons.RankWidth(rankHeight))
+                    + currentPadding)
                 .ToArray();
             if (widths.Sum() + gap * (items.Length - 1) <= Width - 48 || labelSize <= minimumLabelSize)
                 break;
@@ -159,12 +164,27 @@ internal sealed class ScoreStatsPainter(int canvasWidth, int canvasHeight, Matri
 
             DrawText(context, items[i].Label, labelFont, labelColor, center - Measure(items[i].Label, labelFont).Width / 2,
                 y + 19, VerticalAlignment.Center);
-            DrawText(context, items[i].Value, valueFont, valueColor,
-                center - Measure(items[i].Value, valueFont).Width / 2, y + 60, VerticalAlignment.Center);
+            if (items[i].Rank is { } rank)
+            {
+                // Images ignore the drawing transform: the badge is placed and sized in pixels.
+                float rankHeight = RankHeight(labelSize);
+                Vector2 at = Vector2.Transform(new Vector2(center - LazerIcons.RankWidth(rankHeight) / 2,
+                    y + 60 - rankHeight / 2), transform);
+                LazerIcons.DrawRank(context, rank, at.X, at.Y, rankHeight * transform.M11);
+            }
+            else
+            {
+                DrawText(context, items[i].Value, valueFont, valueColor,
+                    center - Measure(items[i].Value, valueFont).Width / 2, y + 60, VerticalAlignment.Center);
+            }
+
             x += widths[i] + gap;
         }
     }
 }
 
-/// <summary>One label pill of a row and the value under it; an accent colour frames it in that colour.</summary>
-internal readonly record struct Pill(string Label, string Value, Color? Accent = null);
+/// <summary>
+/// One label pill of a row and the value under it; an accent colour frames it in that colour. With
+/// <paramref name="Rank" /> the value is the badge of that grade as osu!lazer draws it.
+/// </summary>
+internal readonly record struct Pill(string Label, string Value, Color? Accent = null, string? Rank = null);

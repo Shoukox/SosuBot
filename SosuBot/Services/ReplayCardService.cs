@@ -125,7 +125,10 @@ public sealed class ReplayCardService(
             Drain = modded.DrainRate,
             OverallDifficulty = modded.OverallDifficulty,
             StarRating = evaluation.StarRating ?? beatmap.DifficultyRating ?? 0,
-            Mods = replay.Mods.ToArray(),
+            // A replay osu! has the full result of carries its mods with their settings; a stable one only acronyms.
+            Mods = replay.FullResult is not null || serverResult is not null
+                ? ModBadges.Of(mods)
+                : ModBadges.Of(replay.Mods, mode),
             Score = replay.Score,
             MaxScore = evaluation.MaxScore,
             // A stable replay does not say it failed; the evaluation tells by the hit results.

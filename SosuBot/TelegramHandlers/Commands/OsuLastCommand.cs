@@ -111,7 +111,6 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
             Score? score = await cachingHelper.GetOrCacheScore(lastScores[i].Id!.Value, osuApiV2);
             BeatmapExtended beatmap = beatmaps[i];
 
-            var hitobjectsSum = beatmap.CountCircles + beatmap.CountSliders + beatmap.CountSpinners;
             OsuApi.BanchoV2.Models.Mod[] mods = score!.Mods ?? [];
 
             if (i == 0)
@@ -155,14 +154,7 @@ public class OsuLastCommand(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, Cachi
 
             var scoreEndedMinutesAgoText = LocalizationMessageHelper.LastScoreEndedAgo(language, score.EndedAt!.Value);
 
-            // A passed score has completed the map. For a fail, use the number
-            // of hit results recorded in the score and the total object count
-            // from the beatmap instead of estimating completion from combo.
-            double? completion = passed
-                ? 100
-                : score.Statistics is not null && hitobjectsSum is > 0
-                    ? Math.Clamp((double)score.CalculateSumOfHitResults(playmode) / hitobjectsSum.Value * 100, 0, 100)
-                    : null;
+            double? completion = passed ? 100 : score.CompletionPercent(beatmap, playmode);
 
             var entry = new LastScoreEntry(
                 score.RankGlobal is > 0 and <= 2000 ? score.RankGlobal : null,

@@ -14,7 +14,7 @@ namespace SosuBot.Services;
 public sealed class BeatmapCardService(OsuProfileImageService images, BeatmapCardGenerator generator)
 {
     public async Task<MemoryStream> GenerateAsync(BeatmapExtended beatmap, BeatmapsetExtended beatmapset,
-        Playmode mode, ModdedBeatmap modded, IReadOnlyList<string> mods, double? starRating, int? maxCombo,
+        Playmode mode, ModdedBeatmap modded, IReadOnlyList<ModBadge> mods, double? starRating, int? maxCombo,
         IReadOnlyList<PpPresetRow> presets, CancellationToken cancellationToken)
     {
         byte[]? cover = beatmapset.Id is { } setId

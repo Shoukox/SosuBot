@@ -24,7 +24,8 @@ public sealed class ReplayCardData
     public double Drain { get; init; }
     public double OverallDifficulty { get; init; }
     public double StarRating { get; init; }
-    public IReadOnlyList<string> Mods { get; init; } = [];
+    /// <summary>The mods as osu! draws them, in the play's order.</summary>
+    public IReadOnlyList<ModBadge> Mods { get; init; } = [];
 
     public long Score { get; init; }
 

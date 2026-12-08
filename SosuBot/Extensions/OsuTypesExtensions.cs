@@ -133,6 +133,21 @@ public static class OsuTypesExtensions
                + score.Statistics.Miss;
         return sum;
     }
+    /// <summary>
+    /// How much of the beatmap the score got through, 0–100: all of it for a pass, otherwise its hit results out of the
+    /// beatmap's objects; <c>null</c> when the score has no statistics or the beatmap no object counts.
+    /// </summary>
+    public static double? CompletionPercent(this Score score, BeatmapExtended beatmap, Playmode playmode)
+    {
+        if (score.Passed == true)
+            return 100;
+
+        int? objects = beatmap.CountCircles + beatmap.CountSliders + beatmap.CountSpinners;
+        return score.Statistics is not null && objects is > 0
+            ? Math.Clamp((double)score.CalculateSumOfHitResults(playmode) / objects.Value * 100, 0, 100)
+            : null;
+    }
+
     public static int CalculateObjectsAmount(this BeatmapExtended beatmapExtended)
     {
         return beatmapExtended.CountCircles!.Value + beatmapExtended.CountSliders!.Value +

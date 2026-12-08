@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using OsuApi.BanchoV2;
 using OsuApi.BanchoV2.Models;
 using SosuBot.PerformanceCalculator;
 using OsuApi.BanchoV2.Users.Models;
@@ -14,21 +16,33 @@ namespace SosuBot.Services;
 public sealed class ScoreCardService(
     OsuProfileImageService images,
     PlayEvaluator evaluator,
-    ScoreCardGenerator generator)
+    ScoreCardGenerator generator,
+    BanchoApiV2 osuApi,
+    ILogger<ScoreCardService> logger)
 {
-    public async Task<MemoryStream> GenerateAsync(Score score, BeatmapExtended beatmap, Playmode mode,
-        CancellationToken cancellationToken)
+    public async Task<MemoryStream> GenerateAsync(Score score, BeatmapExtended beatmap, BeatmapsetExtended? beatmapset,
+        Playmode mode, CancellationToken cancellationToken)
     {
         Task<byte[]?> background = DownloadBackgroundAsync(beatmap.BeatmapsetId, cancellationToken);
         PlayEvaluation evaluation = await evaluator.EvaluateAsync(Play.FromScore(score, mode), beatmap, cancellationToken);
+        // The API keeps the grade a failed score would have had; osu! shows F, and so does /last.
+        string rank = ScoreFormat.RankOf(score.Rank, score.Passed);
+
+        // Like /last: the website's rating with these mods when the bot could not evaluate the play itself.
+        double? stars = evaluation.StarRating;
+        if (stars is null && beatmap.Id is { } beatmapId)
+            stars = (await OsuStarRatings.GetAsync(osuApi, beatmapId, mode, score.Mods, logger, cancellationToken)).Stars;
 
         return generator.Generate(new ScoreCardData
         {
             Background = await background,
             Mode = (OsuGameMode)mode,
-            // The API keeps the grade a failed score would have had; osu! shows F, and so does /last.
-            Rank = ScoreFormat.RankOf(score.Rank, score.Passed),
-            Mods = ModsText.Acronyms(score.Mods),
+            Title = beatmapset?.Title ?? score.Beatmapset?.Title ?? "",
+            Version = beatmap.Version ?? "",
+            StarRating = stars,
+            CompletionPercent = rank == "F" ? score.CompletionPercent(beatmap, mode) : null,
+            Rank = rank,
+            Mods = ModBadges.Of(score.Mods, mode),
             Score = score.TotalScore ?? 0,
             MaxScore = evaluation.MaxScore,
             AccuracyPercent = (score.Accuracy ?? 0) * 100,

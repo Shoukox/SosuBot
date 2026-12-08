@@ -14,7 +14,8 @@ using static SosuBot.Graphics.ScoreFormat;
 namespace SosuBot.Graphics;
 
 /// <summary>
-/// Draws the /scorep picture: the beatmap's background with nothing but the score's statistics over its lower part.
+/// Draws the /scorep picture: the beatmap's background with the score's statistics over its lower part, and the
+/// beatmap's title, difficulty and star rating (with the completion of a failed score) along the top.
 /// The picture is always the same size; a background of another shape is cropped to it.
 /// </summary>
 public sealed class ScoreCardGenerator
@@ -25,6 +26,13 @@ public sealed class ScoreCardGenerator
     private const float BlockHeight = 408;
     private const float GradeRowY = 40, ScoreY = 88, HitsRowY = 202, PpRowY = 294;
 
+    // The header: the title and the difficulty on the left, the stars and the completion on the right.
+    private const float Margin = 56, HeaderShadeHeight = 270, FirstLineY = 88, SecondLineY = 154;
+
+    // The colour of the score's pp: nothing else on the card is gold.
+    private static readonly Color PpGold = Color.ParseHex("FFD34E");
+
+    private readonly FontFamily _bold = CardFonts.Shared.Bold;
     private readonly FontFamily _extraBold = CardFonts.Shared.ExtraBold;
 
     /// <summary>The picture as JPEG: a photo at this size would be several times larger as PNG.</summary>
@@ -42,6 +50,7 @@ public sealed class ScoreCardGenerator
         card.Mutate(context =>
         {
             DrawShade(context, card.Width, card.Height, blockHeight);
+            DrawHeader(context, data);
             context.SetDrawingTransform(transform);
             DrawGradeRow(context, data, transform, scale);
             DrawStatistics(context, data, new ScoreStatsPainter(card.Width, card.Height, transform));
@@ -85,7 +94,68 @@ public sealed class ScoreCardGenerator
             new RectangularPolygon(0, top, width, height - top));
     }
 
-    private static void DrawStatistics(IImageProcessingContext context, ScoreCardData data, ScoreStatsPainter painter)
+    /// <summary>
+    /// The beatmap's title over the difficulty in the top left corner, and in the top right the star rating over the
+    /// completion of a failed score. The title gives way to the badges: it shrinks first, then is cut with "…".
+    /// </summary>
+    private void DrawHeader(IImageProcessingContext context, ScoreCardData data)
+    {
+        context.Fill(new LinearGradientBrush(new PointF(0, 0), new PointF(0, HeaderShadeHeight),
+                GradientRepetitionMode.None, new ColorStop(0, Color.Black.WithAlpha(0.6f)),
+                new ColorStop(1, Color.Black.WithAlpha(0))),
+            new RectangularPolygon(0, 0, Width, HeaderShadeHeight));
+
+        float badgesLeft = Width - Margin;
+        if (data.StarRating is { } stars && double.IsFinite(stars))
+            badgesLeft = Math.Min(badgesLeft, DrawStarBadge(context, stars));
+        if (data.CompletionPercent is { } completion && double.IsFinite(completion))
+            badgesLeft = Math.Min(badgesLeft, DrawCompletionBadge(context, completion));
+
+        float maximumWidth = badgesLeft - 48 - Margin;
+        Font titleFont = Fit(data.Title, _extraBold, 64, 44, maximumWidth);
+        DrawText(context, Ellipsize(data.Title, titleFont, maximumWidth), titleFont, Color.White, Margin, FirstLineY,
+            VerticalAlignment.Center);
+        Font versionFont = Fit(data.Version, _bold, 42, 32, maximumWidth);
+        DrawText(context, Ellipsize(data.Version, versionFont, maximumWidth), versionFont, SoftText, Margin, SecondLineY,
+            VerticalAlignment.Center);
+    }
+
+    /// <summary>The star rating in the website's colours, right-aligned on the first line; returns its left edge.</summary>
+    private float DrawStarBadge(IImageProcessingContext context, double stars)
+    {
+        const float height = 66, padding = 24, starSize = 36, gap = 10;
+        Font font = _extraBold.CreateFont(40);
+        string text = Stars(stars);
+        float width = padding + starSize + gap + Measure(text, font).Width + padding;
+        float x = Width - Margin - width;
+
+        (Color fill, Color textColor) = StarRatingColors(stars);
+        context.Fill(fill, RoundedRectangle(x, FirstLineY - height / 2, width, height, height / 2));
+        context.Fill(textColor, Star(new PointF(x + padding + starSize / 2, FirstLineY), starSize / 2));
+        DrawText(context, text, font, textColor, x + padding + starSize + gap, FirstLineY, VerticalAlignment.Center);
+        return x;
+    }
+
+    /// <summary>«Completed 63.4%», right-aligned on the second line; returns its left edge.</summary>
+    private float DrawCompletionBadge(IImageProcessingContext context, double completion)
+    {
+        const float height = 54, padding = 22, gap = 12;
+        Font labelFont = _bold.CreateFont(28);
+        Font valueFont = _extraBold.CreateFont(32);
+        const string label = "Completed";
+        string value = $"{Number(Math.Clamp(completion, 0, 100), "0.0")}%";
+        float labelWidth = Measure(label, labelFont).Width;
+        float width = padding + labelWidth + gap + Measure(value, valueFont).Width + padding;
+        float x = Width - Margin - width;
+
+        context.Fill(Color.Black.WithAlpha(0.45f), RoundedRectangle(x, SecondLineY - height / 2, width, height, height / 2));
+        DrawText(context, label, labelFont, SoftText, x + padding, SecondLineY, VerticalAlignment.Center);
+        DrawText(context, value, valueFont, Color.White, x + padding + labelWidth + gap, SecondLineY,
+            VerticalAlignment.Center);
+        return x;
+    }
+
+    private void DrawStatistics(IImageProcessingContext context, ScoreCardData data, ScoreStatsPainter painter)
     {
         painter.DrawScore(context, data.Score, data.MaxScore, ScoreY);
         painter.DrawPillRow(context, HitsRowY,
@@ -94,48 +164,99 @@ public sealed class ScoreCardGenerator
             ("Combo", $"{data.Combo}x/{data.MaxCombo}x"),
             .. data.Hits.Select(hit => (hit.Label, hit.Count.ToString(CultureInfo.InvariantCulture)))
         ]);
-        painter.DrawPillRow(context, PpRowY,
-        [
-            ("PP", Pp(data.Pp)),
-            ("FC", Pp(data.FullComboPp)),
-            ("SS", Pp(data.PerfectPp))
-        ]);
+        DrawPp(context, data);
     }
 
-    /// <summary>The icon of the game mode, the grade and the mods, centred above the score.</summary>
-    private void DrawGradeRow(IImageProcessingContext context, ScoreCardData data, Matrix3x2 transform, float scale)
+    /// <summary>
+    /// The pp of the score large and gold in the middle of the last row, the first thing players look for, with the
+    /// pp of a full combo on its left and of an SS on its right. The large number shrinks when the row would not fit.
+    /// </summary>
+    private void DrawPp(IImageProcessingContext context, ScoreCardData data)
     {
-        const float height = 52, gap = 10, padding = 26, iconSize = 58;
-        Font gradeFont = _extraBold.CreateFont(38);
-        Font modFont = _extraBold.CreateFont(26);
-        (string Text, Color Color) grade = GradeWithColor(data.Rank);
-        float gradeWidth = Measure(grade.Text, gradeFont).Width + 2 * padding;
+        const float centerY = PpRowY + 40, sideGap = 44, unitGap = 8;
+        const float sideHeight = 56, sidePadding = 22, labelGap = 10;
+        Font labelFont = _bold.CreateFont(24), sideFont = _extraBold.CreateFont(30);
+        (string Label, string Value, float Width)[] sides =
+        [
+            Side("FC", Pp(data.FullComboPp)),
+            Side("SS", Pp(data.PerfectPp))
+        ];
 
-        // As many mods as fit on the row.
-        var mods = new List<(string Text, float Width)>();
-        float total = iconSize + gap + gradeWidth;
-        foreach (string mod in data.Mods)
+        string value = Pp(data.Pp);
+        // A missing value is a dash alone: «— pp» would read as a number.
+        string unit = data.Pp is { } pp && double.IsFinite(pp) ? "pp" : "";
+        float available = ScoreStatsPainter.Width - 48 - sides.Sum(side => side.Width) - 2 * sideGap;
+        float size = 76;
+        Font valueFont, unitFont;
+        float valueWidth, unitWidth;
+        while (true)
         {
-            float width = Measure(mod, modFont).Width + 28;
-            if (total + gap + width > ScoreStatsPainter.Width - 80)
+            valueFont = _extraBold.CreateFont(size);
+            unitFont = _extraBold.CreateFont(size / 2);
+            valueWidth = Measure(value, valueFont).Width;
+            unitWidth = unit.Length == 0 ? 0 : unitGap + Measure(unit, unitFont).Width;
+            if (valueWidth + unitWidth <= available || size <= 40)
                 break;
-            mods.Add((mod, width));
-            total += gap + width;
+            size -= 2;
         }
 
+        float x = (ScoreStatsPainter.Width - valueWidth - unitWidth) / 2;
+        DrawText(context, value, valueFont, unit.Length == 0 ? SoftText : PpGold, x, centerY, VerticalAlignment.Center);
+        // The unit sits on the baseline of the number rather than in its middle.
+        DrawText(context, unit, unitFont, Lighten(PpGold, 0.3f), x + valueWidth + unitGap, centerY + size * 0.13f,
+            VerticalAlignment.Center);
+
+        DrawSide(sides[0], x - sideGap - sides[0].Width);
+        DrawSide(sides[1], x + valueWidth + unitWidth + sideGap);
+
+        (string, string, float) Side(string label, string text) => (label, text,
+            sidePadding + Measure(label, labelFont).Width + labelGap + Measure(text, sideFont).Width + sidePadding);
+
+        void DrawSide((string Label, string Value, float Width) side, float left)
+        {
+            context.Fill(PillFill, RoundedRectangle(left, centerY - sideHeight / 2, side.Width, sideHeight, sideHeight / 2));
+            float labelWidth = DrawText(context, side.Label, labelFont, SoftText, left + sidePadding, centerY,
+                VerticalAlignment.Center);
+            DrawText(context, side.Value, sideFont, Color.White, left + sidePadding + labelWidth + labelGap, centerY,
+                VerticalAlignment.Center);
+        }
+    }
+
+    /// <summary>
+    /// The icon of the game mode, the grade and the mods as osu!lazer draws them (<see cref="LazerIcons" />), centred
+    /// above the score.
+    /// </summary>
+    private static void DrawGradeRow(IImageProcessingContext context, ScoreCardData data, Matrix3x2 transform, float scale)
+    {
+        const float gap = 14, modGap = 2, iconSize = 58, rankHeight = 50, modHeight = 56;
+        float rankWidth = LazerIcons.RankWidth(rankHeight);
+
+        // As many mods as fit on the row.
+        var mods = new List<ModBadge>();
+        float total = iconSize + gap + rankWidth + gap;
+        foreach (ModBadge mod in data.Mods)
+        {
+            float width = LazerIcons.ModWidth(mod, modHeight);
+            if (total + width > ScoreStatsPainter.Width - 80)
+                break;
+            mods.Add(mod);
+            total += width + modGap;
+        }
+
+        total -= mods.Count > 0 ? modGap : gap;
         float x = (ScoreStatsPainter.Width - total) / 2;
         Vector2 iconCenter = Vector2.Transform(new Vector2(x + iconSize / 2, GradeRowY), transform);
         DrawModeIcon(context, data.Mode, new PointF(iconCenter.X, iconCenter.Y), iconSize * scale);
         x += iconSize + gap;
 
-        context.Fill(grade.Color, RoundedRectangle(x, GradeRowY - height / 2, gradeWidth, height, 16));
-        DrawText(context, grade.Text, gradeFont, Color.ParseHex("14202A"), x + padding, GradeRowY, VerticalAlignment.Center);
-        x += gradeWidth + gap;
-        foreach ((string text, float width) in mods)
+        Vector2 rank = Vector2.Transform(new Vector2(x, GradeRowY - rankHeight / 2), transform);
+        LazerIcons.DrawRank(context, data.Rank, rank.X, rank.Y, rankHeight * scale);
+        x += rankWidth + gap;
+        foreach (ModBadge mod in mods)
         {
-            context.Fill(Accent.WithAlpha(0.9f), RoundedRectangle(x, GradeRowY - height / 2 + 5, width, height - 10, 12));
-            DrawText(context, text, modFont, AccentText, x + 14, GradeRowY, VerticalAlignment.Center);
-            x += width + gap;
+            Vector2 at = Vector2.Transform(new Vector2(x, GradeRowY - modHeight / 2), transform);
+            LazerIcons.DrawMod(context, mod, at.X, at.Y, modHeight * scale);
+            x += LazerIcons.ModWidth(mod, modHeight) + modGap;
         }
     }
 }

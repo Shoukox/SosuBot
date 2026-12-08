@@ -10,6 +10,8 @@
     <ItemGroup>
         <PackageReference Include="SixLabors.ImageSharp" Version="3.2.0" />
         <PackageReference Include="SixLabors.ImageSharp.Drawing" Version="2.2.0" />
+        <!-- The textures and fonts osu!lazer draws mods and grades with (LazerIcons); the same package ppy.osu.Game uses. -->
+        <PackageReference Include="ppy.osu.Game.Resources" Version="2026.1112.1" />
     </ItemGroup>
 
     <ItemGroup>

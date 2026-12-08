@@ -105,7 +105,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
 
         if (await PicturesWantedAsync())
         {
-            await using MemoryStream picture = await scoreCards.GenerateAsync(score, beatmap, currentPlaymode,
+            await using MemoryStream picture = await scoreCards.GenerateAsync(score, beatmap, beatmapset, currentPlaymode,
                 Context.CancellationToken);
             string caption = ScoreCardService.Caption(score.UserId ?? 0, score.User?.Username ?? "", score, beatmap,
                 beatmapset, scoreHelper);
@@ -247,7 +247,7 @@ public sealed class TextHandler(BanchoApiV2 osuApiV2, ScoreHelper scoreHelper, C
         if (await PicturesWantedAsync())
         {
             await using MemoryStream card = await beatmapCards.GenerateAsync(beatmap, beatmapset, playmode, modded,
-                lazerModsToApply.Select(mod => mod.Acronym).ToArray(), difficultyRatingForGivenMods, lazer99.MaxCombo,
+                ModBadges.Of(lazerModsToApply), difficultyRatingForGivenMods, lazer99.MaxCombo,
                 BeatmapCardService.Presets(classic99, classic98, lazer99, lazer98), Context.CancellationToken);
             string caption =
                 $"🗺 <a href=\"{beatmap.Url}\">{beatmapset.Artist.EncodeHtml()} - {beatmapset.Title.EncodeHtml()} [{beatmap.Version.EncodeHtml()}]</a>";

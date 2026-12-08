@@ -8,10 +8,23 @@ public sealed class ScoreCardData
 
     public OsuGameMode Mode { get; init; }
 
+    /// <summary>The beatmap's title, in the top left corner.</summary>
+    public string Title { get; init; } = "";
+
+    /// <summary>The difficulty's name, under the title.</summary>
+    public string Version { get; init; } = "";
+
+    /// <summary>The star rating with the score's mods, in the top right corner.</summary>
+    public double? StarRating { get; init; }
+
+    /// <summary>How much of the beatmap a failed score got through, 0–100, under the stars; <c>null</c> hides it.</summary>
+    public double? CompletionPercent { get; init; }
+
     /// <summary>XH, X, SH, S, A, B, C, D or F, as the osu! API writes it.</summary>
     public required string Rank { get; init; }
 
-    public IReadOnlyList<string> Mods { get; init; } = [];
+    /// <summary>The mods as osu! draws them, in the play's order.</summary>
+    public IReadOnlyList<ModBadge> Mods { get; init; } = [];
 
     public long Score { get; init; }
 

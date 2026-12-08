@@ -38,9 +38,6 @@ public sealed class ScoreListCardGenerator
     /// <summary>How far the grade and the beatmap move right when the rows have numbers («#200» at most).</summary>
     private const float NumberColumn = 72;
 
-    /// <summary>Width of a mod icon by its height.</summary>
-    private const float ModAspect = 1.42f;
-
     private static readonly Color Background = Color.ParseHex("382E32");
     private static readonly Color RowFill = Color.ParseHex("54454C");
     private static readonly Color PpPanelFill = Color.ParseHex("46393F");
@@ -235,131 +232,26 @@ public sealed class ScoreListCardGenerator
 
         float TotalWidth(float modHeight) => mods.Sum(mod => ModWidth(mod, modHeight)) + Gap(modHeight) * (mods.Count - 1);
 
-        static float Gap(float modHeight) => modHeight * 0.08f;
+        static float Gap(float modHeight) => modHeight * 0.02f;
     }
 
-    private Font ExtraFont(float height) => _extraBold.CreateFont(height * 0.5f);
+    private static float ModWidth(ModBadge mod, float height) => LazerIcons.ModWidth(mod, height);
 
-    private float ModWidth(ModBadge mod, float height) => height * ModAspect +
-        (mod.Extra.Length == 0 ? 0 : Measure(mod.Extra, ExtraFont(height)).Width + height * 0.4f);
+    /// <summary>A mod as osu!lazer draws it; images ignore the drawing transform, so it is placed in pixels.</summary>
+    private static void DrawMod(IImageProcessingContext context, ModBadge mod, float x, float y, float height) =>
+        LazerIcons.DrawMod(context, mod, x * Scale, y * Scale, height * Scale);
 
-    private void DrawMod(IImageProcessingContext context, ModBadge mod, float x, float y, float height)
+    /// <summary>The grade as osu!lazer draws it (<see cref="LazerIcons" />), smaller in a low row.</summary>
+    private static void DrawRankBadge(IImageProcessingContext context, string rank, float x, float center, float size)
     {
-        Color color = Color.ParseHex(mod.Color);
-        float width = height * ModAspect, side = width * 0.24f;
-        if (mod.Extra.Length > 0)
-        {
-            float start = x + width / 2, end = x + ModWidth(mod, height);
-            context.Fill(Darken(color, 3.8f), RoundedPolygon(height * 0.14f,
-                new PointF(start, y), new PointF(end - side, y), new PointF(end, y + height / 2),
-                new PointF(end - side, y + height), new PointF(start, y + height)));
-            DrawText(context, mod.Extra, ExtraFont(height), color, x + width + height * 0.06f, y + height / 2,
-                VerticalAlignment.Center);
-        }
-
-        context.Fill(color, RoundedPolygon(height * 0.14f,
-            new PointF(x + side, y), new PointF(x + width - side, y), new PointF(x + width, y + height / 2),
-            new PointF(x + width - side, y + height), new PointF(x + side, y + height), new PointF(x, y + height / 2)));
-
-        Color glyphColor = Darken(color, 4.5f);
-        using Image<Rgba32>? icon = TryLoad(mod.Icon);
-        if (icon is null)
-        {
-            Font font = Fit(mod.Acronym, _extraBold, height * 0.5f, 8, width - side);
-            DrawText(context, mod.Acronym, font, glyphColor, x + (width - Measure(mod.Acronym, font).Width) / 2,
-                y + height / 2, VerticalAlignment.Center);
-            return;
-        }
-
-        Rgba32 tint = glyphColor.ToPixel<Rgba32>();
-        icon.Mutate(image => image.Resize(new ResizeOptions
-        {
-            Size = new Size(Math.Max(1, Pixels(width)), Math.Max(1, Pixels(height))),
-            Mode = ResizeMode.Max
-        }));
-        icon.ProcessPixelRows(pixels =>
-        {
-            for (var row = 0; row < pixels.Height; row++)
-            {
-                foreach (ref Rgba32 pixel in pixels.GetRowSpan(row))
-                    pixel = new Rgba32(tint.R, tint.G, tint.B, pixel.A);
-            }
-        });
-        context.DrawImage(icon, new Point(Pixels(x + width / 2) - icon.Width / 2,
-            Pixels(y + height / 2) - icon.Height / 2), 1);
-    }
-
-    /// <summary>The grade as the website draws it: a pill with triangles and the letter.</summary>
-    private void DrawRankBadge(IImageProcessingContext context, string rank, float x, float center, float size)
-    {
-        (string fill, string text) = rank.Trim().ToUpperInvariant() switch
-        {
-            "XH" => ("DE31AE", "E1F3FB"),
-            "X" => ("DE31AE", "FFDD55"),
-            "SH" => ("02B5C3", "E1F3FB"),
-            "S" => ("02B5C3", "FFDD55"),
-            "A" => ("88DA20", "275227"),
-            "B" => ("E3B130", "553A2B"),
-            "C" => ("FF8E5D", "473625"),
-            _ => ("FF5A5A", "512525")
-        };
-        Color background = Color.ParseHex(fill);
+        float width = BadgeWidth * size, height = BadgeHeight * size;
         // The badge keeps its place in the column when it is smaller.
-        float width = BadgeWidth * size, height = BadgeHeight * size, y = center - height / 2;
         x += (BadgeWidth - width) / 2;
-        context.Fill(background, RoundedRectangle(x, y, width, height, height / 2));
-        DrawTriangle(14, 10, 24, Darken(background, 1.12f));
-        DrawTriangle(30, 22, 18, Lighten(background, 0.12f));
-        DrawTriangle(46, 8, 28, Darken(background, 1.18f));
-        DrawTriangle(62, 24, 14, Lighten(background, 0.1f));
-
-        string grade = Grade(rank);
-        Font font = _extraBold.CreateFont(35 * size);
-        float textX = x + (width - Measure(grade, font).Width) / 2, textY = center;
-        DrawText(context, grade, font, Color.Black.WithAlpha(0.25f), textX, textY + 2, VerticalAlignment.Center);
-        DrawText(context, grade, font, Color.ParseHex(text), textX, textY, VerticalAlignment.Center);
-
-        void DrawTriangle(float left, float top, float side, Color color) => context.Fill(color, new Polygon(
-            new LinearLineSegment(At(left + side / 2, top), At(left + side, top + side * 0.866f),
-                At(left, top + side * 0.866f))));
-
-        PointF At(float left, float top) => new(x + left * size, y + top * size);
+        LazerIcons.DrawRank(context, rank, x * Scale, (center - height / 2) * Scale, height * Scale);
     }
 
     private static int Pixels(float units) => (int)MathF.Round(units * Scale);
 
     /// <summary>Where a smaller text is centred to stand on the line of a larger one centred at <paramref name="center" />.</summary>
     private static float OnBaselineOf(float center, float size, float smallerSize) => center + (size - smallerSize) * 0.35f;
-
-    private static Color Darken(Color color, float factor)
-    {
-        Rgba32 pixel = color.ToPixel<Rgba32>();
-        return Color.FromRgb((byte)(pixel.R / factor), (byte)(pixel.G / factor), (byte)(pixel.B / factor));
-    }
-
-    /// <summary>A polygon whose corners are rounded.</summary>
-    private static IPath RoundedPolygon(float radius, params PointF[] points)
-    {
-        var builder = new PathBuilder();
-        PointF? last = null;
-        for (var i = 0; i < points.Length; i++)
-        {
-            PointF corner = points[i];
-            PointF before = Towards(corner, points[(i + points.Length - 1) % points.Length]);
-            PointF after = Towards(corner, points[(i + 1) % points.Length]);
-            if (last is { } from)
-                builder.AddLine(from, before);
-            builder.AddQuadraticBezier(before, corner, after);
-            last = after;
-        }
-
-        return builder.CloseAllFigures().Build();
-
-        PointF Towards(PointF from, PointF to)
-        {
-            float length = MathF.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Y - from.Y) * (to.Y - from.Y));
-            float part = Math.Min(radius / length, 0.5f);
-            return new PointF(from.X + (to.X - from.X) * part, from.Y + (to.Y - from.Y) * part);
-        }
-    }
 }

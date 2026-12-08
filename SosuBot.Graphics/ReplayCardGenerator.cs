@@ -163,15 +163,15 @@ public sealed class ReplayCardGenerator
         starX += 8 + DrawText(context, Stars(data.StarRating), starFont, Color.White, starX + 4, starsY,
             VerticalAlignment.Center) + 20;
 
-        Font modFont = _extraBold.CreateFont(20);
-        foreach (string mod in data.Mods)
+        // The mods as osu!lazer draws them.
+        const float modHeight = 40;
+        foreach (ModBadge mod in data.Mods)
         {
-            float modWidth = Measure(mod, modFont).Width + 22;
+            float modWidth = LazerIcons.ModWidth(mod, modHeight);
             if (starX + modWidth > Width - Margin)
                 break;
-            context.Fill(Accent.WithAlpha(0.85f), RoundedRectangle(starX, starsY - 15, modWidth, 30, 10));
-            DrawText(context, mod, modFont, AccentText, starX + 11, starsY, VerticalAlignment.Center);
-            starX += modWidth + 8;
+            LazerIcons.DrawMod(context, mod, starX, starsY - modHeight / 2, modHeight);
+            starX += modWidth + 2;
         }
     }
 
@@ -186,10 +186,9 @@ public sealed class ReplayCardGenerator
             ("Combo", $"{data.Combo}x/{data.MaxCombo}x"),
             .. data.Hits.Select(hit => (hit.Label, hit.Count.ToString(CultureInfo.InvariantCulture)))
         ]);
-        (string Text, Color Color) grade = GradeWithColor(data.Rank);
         painter.DrawPillRow(context, 536,
         [
-            new Pill("Rank", grade.Text, grade.Color),
+            new Pill("Rank", "", Rank: data.Rank),
             new Pill("PP", Pp(data.Pp)),
             new Pill("FC", Pp(data.FullComboPp)),
             new Pill("SS", Pp(data.PerfectPp))
@@ -229,19 +228,6 @@ public sealed class ReplayCardGenerator
             new PointF(center.X + 4, center.Y - 11), new PointF(center.X + 11, center.Y + 11))));
         context.DrawLine(Color.ParseHex("12323A"), 2.5f, new PointF(center.X - 1, center.Y + 7),
             new PointF(center.X + 9, center.Y - 9));
-    }
-
-    private static IPath Star(PointF center, float radius)
-    {
-        var points = new PointF[10];
-        for (var i = 0; i < 10; i++)
-        {
-            double angle = -Math.PI / 2 + i * Math.PI / 5;
-            float r = i % 2 == 0 ? radius : radius * 0.48f;
-            points[i] = new PointF(center.X + r * (float)Math.Cos(angle), center.Y + r * (float)Math.Sin(angle));
-        }
-
-        return new Polygon(new LinearLineSegment(points));
     }
 
     /// <summary>A dark tint of the cover's average colour for the lower panel.</summary>

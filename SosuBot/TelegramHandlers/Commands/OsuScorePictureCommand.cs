@@ -30,7 +30,7 @@ public sealed class OsuScorePictureCommand(BanchoApiV2 osuApiV2, ScoreHelper sco
     {
         Score score = scores[0];
         await using MemoryStream picture = await scoreCards.GenerateAsync(
-            score, beatmap, playmode, Context.CancellationToken);
+            score, beatmap, beatmapset, playmode, Context.CancellationToken);
 
         string caption = ScoreCardService.Caption(player.Id!.Value, player.Username!, score, beatmap, beatmapset,
             _scoreHelper);

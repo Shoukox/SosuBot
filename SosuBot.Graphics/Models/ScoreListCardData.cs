@@ -52,8 +52,10 @@ public sealed class ScoreListRow
     public byte[]? Background { get; init; }
 }
 
-/// <summary>A mod as osu! draws it.</summary>
+/// <summary>A mod as osu! draws it (<see cref="LazerIcons" />).</summary>
 /// <param name="Color">The colour of the mod's type, as hex.</param>
 /// <param name="Icon">The white glyph of the mod; without one the acronym is written instead.</param>
 /// <param name="Extra">What stands next to the icon, such as a custom speed: «1.20x».</param>
-public sealed record ModBadge(string Acronym, string Color, byte[]? Icon = null, string Extra = "");
+/// <param name="Customised">Whether a setting of the mod differs from its default: osu! marks it with a cog.</param>
+public sealed record ModBadge(string Acronym, string Color, byte[]? Icon = null, string Extra = "",
+    bool Customised = false);

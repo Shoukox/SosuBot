@@ -154,22 +154,53 @@ internal static class CardDrawing
             (byte)(pixel.B + (255 - pixel.B) * amount));
     }
 
-    /// <summary>
-    /// The grade as players see it (<see cref="ScoreFormat.Grade" />) and its colour, from the rank the osu! API writes
-    /// (XH, X, SH, S, A … F).
-    /// </summary>
-    public static (string Text, Color Color) GradeWithColor(string? rank) => (ScoreFormat.Grade(rank), rank?.Trim().ToUpperInvariant() switch
+    /// <summary>A five-pointed star centred on a point.</summary>
+    public static IPath Star(PointF center, float radius)
     {
-        "XH" => Color.ParseHex("E6EEF5"),
-        "X" => Color.ParseHex("FFD95E"),
-        "SH" => Color.ParseHex("C9D6E0"),
-        "S" => Color.ParseHex("FFC83D"),
-        "A" => Color.ParseHex("6EDB7C"),
-        "B" => Color.ParseHex("6FB8FF"),
-        "C" => Color.ParseHex("FF9A4D"),
-        "D" => Color.ParseHex("FF6B6B"),
-        _ => Color.ParseHex("B07CFF")
-    });
+        var points = new PointF[10];
+        for (var i = 0; i < 10; i++)
+        {
+            double angle = -Math.PI / 2 + i * Math.PI / 5;
+            float r = i % 2 == 0 ? radius : radius * 0.48f;
+            points[i] = new PointF(center.X + r * (float)Math.Cos(angle), center.Y + r * (float)Math.Sin(angle));
+        }
+
+        return new Polygon(new LinearLineSegment(points));
+    }
+
+    // The spectrum of osu-web's star rating badges (difficultyColourSpectrum).
+    private static readonly (double Stars, Rgba32 Color)[] StarSpectrum =
+    [
+        (0.1, Color.ParseHex("4290FB")), (1.25, Color.ParseHex("4FC0FF")), (2, Color.ParseHex("4FFFD5")),
+        (2.5, Color.ParseHex("7CFF4F")), (3.3, Color.ParseHex("F6F05C")), (4.2, Color.ParseHex("FF8068")),
+        (4.9, Color.ParseHex("FF4E6F")), (5.8, Color.ParseHex("C645B8")), (6.7, Color.ParseHex("6563DE")),
+        (7.7, Color.ParseHex("18158E")), (9, Color.ParseHex("000000"))
+    ];
+
+    /// <summary>
+    /// The badge colour of a star rating and the colour of the text on it, as on the website: dark text up to 6.5★,
+    /// yellow above, where the badge turns dark blue and black.
+    /// </summary>
+    public static (Color Fill, Color Text) StarRatingColors(double stars)
+    {
+        Color text = stars >= 6.5 ? Color.ParseHex("FFD966") : Color.Black.WithAlpha(0.75f);
+        if (stars < StarSpectrum[0].Stars)
+            return (Color.ParseHex("AAAAAA"), text);
+
+        for (var i = 1; i < StarSpectrum.Length; i++)
+        {
+            (double upper, Rgba32 to) = StarSpectrum[i];
+            if (stars > upper)
+                continue;
+
+            (double lower, Rgba32 from) = StarSpectrum[i - 1];
+            float t = (float)((stars - lower) / (upper - lower));
+            return (Color.FromRgb((byte)(from.R + (to.R - from.R) * t), (byte)(from.G + (to.G - from.G) * t),
+                (byte)(from.B + (to.B - from.B) * t)), text);
+        }
+
+        return (Color.Black, text);
+    }
 
     /// <summary>The first frame of an image; <c>null</c> when it is missing or unreadable.</summary>
     public static Image<Rgba32>? TryLoad(byte[]? bytes)
